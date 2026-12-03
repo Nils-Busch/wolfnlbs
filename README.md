@@ -7,7 +7,7 @@ Eine private Seite für Freunde und Familie mit Party- und Spiele-Apps:
   ankreuzt, sieht Vorlesetexte für jede Phase, alle Rollen (verdeckbar) und was nachts passiert.
 - **Party-Quiz** – Fragen auf dem Fernseher, Antworten am Handy; Quizze pflegt man mit Konto
 - **Spielegalerie** – kleine Spiele für zwischendurch: Solo-Highscores (neu: **Superhirn**, **Steckhalma** und **Patience**), **Mäxchen** am Tisch, Duelle zu zweit (auch **gegen den Computer**, inkl. **Gomoku**), Gruppenspiele mit Handys – neu die Teamspiele **Agentenrunde** und **Erklärbär**
-- **Tagesrätsel** – jeden Tag neu: **Wordle**, **Städteraten**, **Connections**, **Nonogramm**, **Puzzle** und **Sudoku**, dazu eine **ewige Bestenliste**
+- **Tagesrätsel** – jeden Tag neu: **Wordle**, **Städteraten**, **Connections**, **Nonogramm**, **Puzzle**, **Sudoku** und **Wortleiter**, dazu eine **ewige Bestenliste**
 - **Turniere** – **Tischtennis oder Fußball**: Gruppen-/KO-Modus, **Gastlink mit QR-Code** für Zuschauer, **Liveansicht für den Bildschirm**
 - **Konten** – ein gemeinsames Login für alles; neue Konten muss der Admin freischalten
 - **Aussehen** – fünf Farbthemen (auch dunkel), Schrift, Schriftgröße und Animationen, gespeichert am Konto
@@ -25,7 +25,7 @@ client-assets/          Alles, was der Browser direkt lädt (HTML/CSS/JS)
   konto/                   Anmelden, Registrieren, Freischalten & Rechte
   quiz/                    Quiz-Übersicht + Editor, Bildschirm (screen), Handy (play)
   spiele/                  Spielegalerie (inkl. games/wordle.html), js/ai.js = Computergegner
-  raetsel/                 Tagesrätsel: Übersicht, Städteraten, Connections, Nonogramm, Puzzle, Sudoku, ewige Bestenliste
+  raetsel/                 Tagesrätsel: Übersicht, Städteraten, Connections, Nonogramm, Puzzle, Sudoku, Wortleiter, ewige Bestenliste
   spiele/gruppe/           Gruppenspiele mit Handys (Wer würde eher, Stadt-Land-Fluss, Kniffel, Mäxchen online, Montagsmaler, Agentenrunde, Erklärbär)
   tischtennis/             Turniere (Tischtennis + Fußball): Besucheransicht, Turnierleitung, Liveansicht
   woelfe/                  Gebaute Werwolf-Oberfläche (entsteht automatisch beim Deploy)
@@ -61,6 +61,11 @@ wrangler.jsonc          Die komplette Cloudflare-Konfiguration
   und verlängert sich jedes Mal, wenn man die Seite öffnet – wer regelmäßig vorbeischaut, muss sich
   nicht mehr neu anmelden. Ohne Häkchen (z. B. an fremden Geräten) endet sie nach 12 Stunden.
   Beide Werte stehen in `wrangler.jsonc` (`KEEP_DAYS`, `SESSION_HOURS`).
+- **Passwörter:** mindestens 8 Zeichen. Standard- und Allerweltspasswörter (`admin`, `passwort`,
+  `12345678`, der eigene Benutzername …) werden beim Registrieren, Anlegen und Ändern abgelehnt.
+  Wer sich noch mit so einem alten Passwort anmeldet, sieht auf der Konto-Seite eine rote Warnung,
+  bis es geändert ist. Ein Test (`tests/geheimnisse.test.js`) schlägt an, sobald in
+  `wrangler.jsonc` ein Eintrag wie `PASSWORD`, `SECRET` oder `TOKEN` auftaucht.
 - **Auf allen Geräten abmelden:** unter **Konto → Mein Konto**, z. B. wenn ein Handy verloren ging.
 - Ohne besondere Rechte kann man sich anmelden und **freigegebene Quizze starten**.
 - **Mitspielen** bei Quiz, Werwolf und Spielen geht immer **ohne Konto**.
@@ -170,7 +175,7 @@ Wer sein Handy neu lädt, landet wieder auf seinem Platz.
 
 ## Tagesrätsel
 
-Unter `/raetsel/`: Wordle, Städteraten, Connections, Nonogramm, Puzzle und Sudoku, für alle am selben Tag
+Unter `/raetsel/`: Wordle, Städteraten, Connections, Nonogramm, Puzzle, Sudoku und Wortleiter, für alle am selben Tag
 gleich (deutsche Zeit, neue Rätsel um Mitternacht).
 
 - **Städteraten**: fünf Städte auf der Deutschlandkarte antippen, bis zu 1000 Punkte je
@@ -193,10 +198,21 @@ gleich (deutsche Zeit, neue Rätsel um Mitternacht).
   (erzeugt aus dem Datum, genau eine Lösung, `raetsel/js/sudoku-core.js`), Bestenliste nach Zeit.
   Notizen, Rückgängig, Konflikte werden rot. Im freien Spiel Leicht, Mittel oder Schwer mit
   eigener Bestenliste je Stufe (`sudoku1` … `sudoku3`); in der Spielegalerie unter „Allein“.
+- **Wortleiter** (`/raetsel/wortleiter.html`): vom Start- zum Zielwort mit 4 Buchstaben, pro
+  Schritt ändert sich genau ein Buchstabe, jedes Zwischenwort muss in der Wortliste stehen.
+  Wertung: erst Umwege (Schritte über dem Bestweg plus benutzte Tipps), dann Zeit. Der Server
+  rechnet den mitgeschickten Weg nach, bevor er in die Bestenliste kommt. Im freien Spiel
+  beliebig viele Rätsel; in der Spielegalerie unter „Allein“.
+  - Wortliste (778 Wörter, nur Grundformen und Mehrzahl, ohne Umlaute) und 782 Tagesrätsel
+    stehen in `raetsel/js/wortleiter-daten.js`, erzeugt von `scripts/wortleiter-liste.mjs` aus
+    dem german-pos-dict von LanguageTool (CC BY-SA 4.0). Jedes Tagesrätsel hat 4–6 Schritte und
+    ist allein mit Alltagswörtern lösbar; es gibt keinen kürzeren Weg über seltene Wörter.
+  - Regeln für Browser und Server stehen einmal in `raetsel/js/wortleiter-core.js`
+    (ES-Modul, der Worker importiert es direkt).
 - Die Tagesbestenlisten werden 14 Tage aufgehoben, pro Name zählt der beste Eintrag.
 - **Ewige Bestenliste** (`/raetsel/bestenliste.html`): Punkte, Serien, Tagessiege und Rekorde
   über alle Tage (D1-Tabelle `daily_results`). Wordle bis 600, Städteraten bis 500,
-  Nonogramm bis 600, Connections bis 600, Puzzle bis 600, Sudoku bis 600 Punkte – Details stehen auf der Seite.
+  Nonogramm bis 600, Connections bis 600, Puzzle bis 600, Sudoku bis 600, Wortleiter bis 600 Punkte – Details stehen auf der Seite.
 - **Mit Konto**: Wer angemeldet ist, trägt sich in allen Bestenlisten automatisch unter dem
   Kontonamen ein. Namen, die zu einem Konto gehören, können ohne Anmeldung nicht mehr benutzt
   werden. Angemeldete sehen auf der ewigen Bestenliste ihre eigene Statistik.

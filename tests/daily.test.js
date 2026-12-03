@@ -20,4 +20,9 @@ test("Tagesrätsel: Punkte fürs Sudoku", () => {
   assert.equal(pointsFor("sudoku", 0), 600);
   assert.equal(pointsFor("sudoku", 600), 450, "10 Minuten = 450 Punkte");
   assert.equal(pointsFor("sudoku", 9000), 100, "nie unter 100");
+  assert.ok(GAMES.includes("leiter"));
+  assert.equal(pointsFor("leiter", 0), 600, "Bestweg in 0 Sekunden");
+  assert.equal(pointsFor("leiter", 90), 570, "Bestweg in 1:30");
+  assert.equal(pointsFor("leiter", 2 * 10000 + 600), 300, "zwei Umwege, Zeitabzug höchstens 100");
+  assert.equal(pointsFor("leiter", 9 * 10000), 100, "nie unter 100");
 });

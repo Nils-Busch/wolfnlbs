@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="/shared/theme.js"></script>
+<title>Wortleiter · Tagesrätsel</title>
+<link rel="icon" href="/shared/icons/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/spiele/css/style.css">
+<link rel="stylesheet" href="/raetsel/raetsel.css">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/shared/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#e6ebe3">
+<script src="/shared/pwa.js" defer></script>
+</head>
+<body class="rt">
+<header class="top"><a href="/raetsel/" class="back">Tagesrätsel</a><h1><svg class="top-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="9" y="3" width="5" height="42" rx="2.5" fill="#b98a4e"/><rect x="34" y="3" width="5" height="42" rx="2.5" fill="#b98a4e"/><rect x="12" y="35" width="24" height="4" rx="2" fill="#f3f1e8"/><rect x="12" y="25" width="24" height="4" rx="2" fill="#f3f1e8"/><rect x="12" y="15" width="24" height="4" rx="2" fill="#f3f1e8"/><rect class="a-setz" x="12" y="5" width="24" height="4" rx="2" fill="var(--accent)"/></svg>Wortleiter <span class="rt-num" id="wlNum"></span></h1></header>
+<main class="solo wl">
+  <div class="wl-main">
+    <div class="st-modes">
+      <div class="levels" id="wlModes" role="tablist">
+        <button data-mode="daily" role="tab">Tagesrätsel</button>
+        <button data-mode="free" role="tab">Freies Spiel</button>
+      </div>
+      <span class="nn-time">Zeit <b id="wlTime">0:00</b></span>
+    </div>
+    <p class="wl-ziel-info" id="wlInfo"></p>
+    <div class="wl-leiter" id="wlLeiter" aria-live="polite"></div>
+    <p class="wd-msg" id="wlMsg" role="status"></p>
+    <div class="wl-tools">
+      <button type="button" class="ghost" id="wlUndo">Zurück</button>
+      <button type="button" class="ghost" id="wlTipp">Tipp</button>
+    </div>
+    <div class="wd-kb" id="wlKb" aria-label="Buchstaben"></div>
+    <div class="wl-done" id="wlDone" hidden></div>
+    <p class="hint">Vom Startwort zum Zielwort: Tippe einen Buchstaben an und wähle einen neuen. Jedes Zwischenwort muss in der Wortliste stehen. Grün heißt: Dieser Buchstabe stimmt schon mit dem Ziel überein. Ein Tipp zeigt das nächste Wort auf dem kürzesten Weg und zählt als Umweg. Tastatur: 1–4 oder Pfeiltasten wählen die Stelle, dann ein Buchstabe.</p>
+  </div>
+  <aside class="st-side" id="side"></aside>
+</main>
+<p class="rt-credit">Wortliste: german-pos-dict von LanguageTool (CC BY-SA 4.0), nur Grundformen und Mehrzahl, ohne Umlaute.</p>
+<script src="/shared/motion.js"></script>
+<script src="/raetsel/js/daily.js"></script>
+<script type="module" src="/raetsel/js/wortleiter.js"></script>
+<script src="/shared/me.js"></script>
+</body>
+</html>

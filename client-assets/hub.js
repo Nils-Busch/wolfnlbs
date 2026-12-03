@@ -43,9 +43,9 @@
     }
   }
 
-  // Wie viele der sechs Tagesrätsel heute schon fertig sind (gleiche Regeln wie auf /raetsel/)
+  // Wie viele der sieben Tagesrätsel heute schon fertig sind (gleiche Regeln wie auf /raetsel/)
   const g = (k) => Daily.store.get(k);
-  const w = g('wordle-stats'), s = g('staedte-day'), c = g('conn-day'), n = g('nono-day'), j = g('jig-day'), su = g('sudoku-day');
+  const w = g('wordle-stats'), s = g('staedte-day'), c = g('conn-day'), n = g('nono-day'), j = g('jig-day'), su = g('sudoku-day'), wl = g('leiter-day');
   const solved = [
     w && w.lastCounted === d,
     s && s.date === d && s.guesses && s.guesses.length >= 5,
@@ -53,10 +53,11 @@
     n && n.date === d && n.done,
     j && j.date === d && j.done,
     su && su.date === d && su.done,
+    wl && wl.date === d && wl.done,
   ].filter(Boolean).length;
   const dateText = new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).replace(',', '');
   set(line('date'), dateText);
-  set(line('daily'), solved === 6 ? 'Alle 6 Rätsel gelöst' : solved ? `Rätsel: ${solved} von 6 gelöst` : '6 neue Tagesrätsel');
+  set(line('daily'), solved === 7 ? 'Alle 7 Rätsel gelöst' : solved ? `Rätsel: ${solved} von 7 gelöst` : '7 neue Tagesrätsel');
 
   // Beim ersten Besuch am Tag werden die Buchstaben sichtbar gesteckt
   if (Daily.store.get('hub-tafel') !== d) {
@@ -95,7 +96,7 @@
     ['Reversi', '/spiele/games/reversi.html', 'spiele'], ['Snake', '/spiele/games/snake.html', 'spiele'],
     ['Blockfall', '/spiele/games/blockfall.html', 'spiele'], ['Wordle', '/spiele/games/wordle.html', 'raetsel'],
     ['Connections', '/raetsel/connections.html', 'raetsel'], ['Städteraten', '/raetsel/staedte.html', 'raetsel'],
-    ['Sudoku', '/raetsel/sudoku.html', 'raetsel'], ['Patience', '/spiele/games/patience.html', 'spiele'],
+    ['Sudoku', '/raetsel/sudoku.html', 'raetsel'], ['Wortleiter', '/raetsel/wortleiter.html', 'raetsel'], ['Patience', '/spiele/games/patience.html', 'spiele'],
     ['Superhirn', '/spiele/games/superhirn.html', 'spiele'], ['Steckhalma', '/spiele/games/steckhalma.html', 'spiele'],
   ];
   const btn = tafel.querySelector('.wuerfeln');

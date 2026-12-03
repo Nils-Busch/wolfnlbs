@@ -206,7 +206,7 @@ body.rt, .vh-area-raetsel {
 .mine-chart { display: grid; grid-template-columns: repeat(30, 1fr); align-items: end; gap: 3px; height: 90px; padding: 6px; border-radius: 12px; background: var(--vh-g-input, #1a2721); }
 .mine-chart i { display: block; height: max(var(--h), 3px); border-radius: 3px 3px 1px 1px; background: var(--accent); transform-origin: bottom; animation: lb-rise .6s var(--ease-out) both; }
 .mine-cap { margin: .4rem 0 1rem; }
-.mine-games { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.mine-games { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; }
 .mg { display: grid; gap: .15rem; padding: .8rem .9rem; border-radius: 14px; background: var(--vh-g-input, #1a2721); }
 .mg .ic .rt-mini { width: 1.8rem; height: 1.8rem; }
 .mg small { color: var(--muted); }
@@ -366,3 +366,55 @@ body.rt, .vh-area-raetsel {
 .sd-tools { max-width: 520px; display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .6rem; }
 .sd-tools button.on { background: var(--accent); color: var(--on-accent); box-shadow: none; }
 @media (max-width: 480px) { .sd-pad { gap: 4px; } .sd-pad button small { display: none; } }
+
+/* ---------------- Wortleiter ----------------
+   Eine Holzleiter: jedes Wort ist eine Sprosse zwischen zwei Holmen.
+   Unten wartet das Ziel, die aktuelle Sprosse ist antippbar. */
+.wl { --holz: #b98a4e; --holz-dunkel: #8a6534; --t: clamp(44px, 12vw, 54px); }
+.wl-ziel-info { margin: 0 0 .9rem; color: var(--muted); }
+.wl-ziel-info b { color: var(--text); }
+.wl-leiter { display: grid; justify-content: center; gap: 0; margin: 0 auto; }
+.wl-zeile { display: grid; grid-template-columns: 3.4rem auto 3.4rem; align-items: center; }
+.wl-zeile::after { content: ""; }
+.wl-nr { font: 700 .8rem var(--display); color: var(--muted); text-align: right; padding-right: .7rem; }
+.wl-sprosse, .wl-luecke { position: relative; display: flex; gap: 6px; padding: 7px 18px; }
+.wl-sprosse { background: linear-gradient(transparent 45%, var(--holz-dunkel) 45% 55%, transparent 55%); }
+/* Holme: jede Zeile malt ihr Stück, zusammen ergeben sie zwei durchgehende Stangen */
+.wl-sprosse::before, .wl-sprosse::after, .wl-luecke::before, .wl-luecke::after {
+  content: ""; position: absolute; top: 0; bottom: 0; width: 8px; background: var(--holz);
+  box-shadow: inset -2px 0 0 rgba(0, 0, 0, .18);
+}
+.wl-sprosse::before, .wl-luecke::before { left: 0; }
+.wl-sprosse::after, .wl-luecke::after { right: 0; }
+.wl-zeile:first-child .wl-sprosse::before, .wl-zeile:first-child .wl-sprosse::after { top: 6px; border-radius: 4px 4px 0 0; }
+.wl-zeile:last-child .wl-sprosse::before, .wl-zeile:last-child .wl-sprosse::after { bottom: 6px; border-radius: 0 0 4px 4px; }
+.wl-luecke { min-height: 50px; width: calc(4 * var(--t) + 3 * 6px + 36px); box-sizing: border-box; justify-content: center; align-items: center; }
+.wl-luecke span { font-size: .85rem; color: var(--muted); background: var(--bg); padding: .1rem .5rem; border-radius: 999px; position: relative; z-index: 1; }
+
+.wl-t {
+  width: var(--t); height: var(--t); display: grid; place-items: center; position: relative; z-index: 1;
+  font: 800 clamp(1.3rem, 6vw, 1.7rem) var(--display); color: var(--text);
+  background: var(--panel); border: 2px solid var(--line); border-radius: 8px; padding: 0;
+}
+.wl-t.g { background: var(--green); border-color: transparent; color: #fff; }
+.wl-sprosse.jetzt .wl-t { cursor: pointer; border-color: var(--muted); box-shadow: 0 3px 0 rgba(0, 0, 0, .28); transition: transform .12s var(--ease-hop, ease); }
+.wl-sprosse.jetzt .wl-t:hover { transform: translateY(-2px); }
+.wl-sprosse.jetzt .wl-t.sel { border-color: var(--accent); background: var(--accent); color: var(--on-accent); transform: translateY(-4px); box-shadow: 0 5px 0 var(--accent-deep); }
+.wl-sprosse.jetzt .wl-t:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.wl-sprosse.ziel .wl-t { background: var(--bg); border-style: dashed; border-color: var(--muted); color: var(--muted); }
+.wl-sprosse.start .wl-t:not(.g) { background: var(--panel2, var(--panel)); }
+.wl-sprosse.neu .wl-t { animation: wl-rein .35s var(--ease-hop, ease) both; }
+.wl-sprosse.neu .wl-t:nth-child(2) { animation-delay: .04s; } .wl-sprosse.neu .wl-t:nth-child(3) { animation-delay: .08s; } .wl-sprosse.neu .wl-t:nth-child(4) { animation-delay: .12s; }
+@keyframes wl-rein { from { transform: translateY(-14px) scale(.85); opacity: 0; } }
+.wl-sprosse.shake { animation: wdshake .45s; }
+.wl-sprosse.ziel-erreicht .wl-t { background: var(--green); color: #fff; border-color: transparent; }
+
+.wl-tools { display: flex; gap: .6rem; justify-content: center; margin: .2rem 0 0; }
+.wl #wlKb { margin-top: .8rem; }
+.wl-done { margin: 1.2rem auto 0; max-width: 460px; text-align: center; animation: vh-pop-in .4s var(--ease-hop, ease); }
+.wl-ergebnis { display: grid; gap: .2rem; margin: 0 0 .6rem; }
+.wl-ergebnis b { font: 800 1.5rem var(--display); color: var(--accent); }
+.wl-best { display: flex; flex-wrap: wrap; gap: .35rem; justify-content: center; align-items: center; color: var(--muted); }
+.wl-best span { font: 700 .95rem var(--display); letter-spacing: .08em; color: var(--text); background: var(--panel); border-radius: 6px; padding: .15rem .45rem; box-shadow: inset 0 0 0 1px var(--line); }
+@media (max-width: 420px) { .wl-zeile { grid-template-columns: 2.6rem auto .4rem; } .wl-nr { padding-right: .4rem; } }
+@media (prefers-reduced-motion: reduce) { .wl-sprosse.jetzt .wl-t, .wl-sprosse.neu .wl-t { transition: none; animation: none; } }

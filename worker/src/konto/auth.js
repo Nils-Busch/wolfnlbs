@@ -109,6 +109,11 @@ export async function ensureAccounts(env) {
     await env.DB.prepare("ALTER TABLE users ADD COLUMN prefs TEXT").run();
   }
 
+  // Migration: Merker für leicht zu erratende Passwörter (siehe weakPassword)
+  if (!cols.results.some((c) => c.name === "weak_pw")) {
+    await env.DB.prepare("ALTER TABLE users ADD COLUMN weak_pw INTEGER NOT NULL DEFAULT 0").run();
+  }
+
   // Migration: Woher kam eine Konto-Anfrage (Einladung, Gastlink, Code)?
   if (!cols.results.some((c) => c.name === "via")) {
     await env.DB.prepare("ALTER TABLE users ADD COLUMN via TEXT").run();
@@ -181,7 +186,7 @@ export async function getUser(request, env) {
   const token = readCookie(request, "sid");
   if (!token) return null;
   const row = await env.DB.prepare(
-    `SELECT u.id, u.username, u.display_name, u.prefs, s.expires_at AS session_expires, s.keep AS session_keep FROM sessions s
+    `SELECT u.id, u.username, u.display_name, u.prefs, u.weak_pw, s.expires_at AS session_expires, s.keep AS session_keep FROM sessions s
      JOIN users u ON u.id = s.user_id
      WHERE s.token = ? AND s.expires_at > ? AND u.active = 1 AND u.pending = 0`
   )
@@ -190,7 +195,7 @@ export async function getUser(request, env) {
   if (!row) return null;
   const perms = await env.DB.prepare("SELECT permission FROM user_permissions WHERE user_id = ?").bind(row.id).all();
   const { session_expires, session_keep, ...u } = row;
-  return { ...u, prefs: parsePrefs(row.prefs), token, session: { expires: session_expires, keep: !!session_keep }, permissions: perms.results.map((r) => r.permission) };
+  return { ...u, weak_pw: !!row.weak_pw, prefs: parsePrefs(row.prefs), token, session: { expires: session_expires, keep: !!session_keep }, permissions: perms.results.map((r) => r.permission) };
 }
 
 export const hasPerm = (user, perm) => !!user && user.permissions.includes(perm);
@@ -201,6 +206,29 @@ const registrations = new Map();
 const MAX_PENDING = 50;
 
 const USERNAME_RE = /^[a-z0-9._-]{3,50}$/;
+
+/* ---------- Leicht zu erratende Passwörter ----------
+   Standard- und Allerweltspasswörter werden für neue Passwörter abgelehnt.
+   Wer sich mit so einem Passwort anmeldet (z. B. ein altes Admin-Passwort),
+   bekommt auf der Konto-Seite einen Hinweis, bis es geändert ist. */
+const WEAK_PASSWORDS = new Set(
+  `admin administrator admin123 admin1234 adminadmin passwort password passwort1 password1 passwort123
+   password123 12345678 123456789 1234567890 87654321 11111111 00000000 qwertz qwertz123 qwertzui qwertzuiop
+   qwerty qwerty123 qwertyuiop asdfghjk asdfasdf abc12345 abcdefgh hallo123 hallo1234 hallohallo test1234
+   testtest test12345 geheim geheim123 geheim1234 letmein iloveyou changeme willkommen willkommen1 sommer123
+   fussball schalke04 vereinsheim werwolf werwolf1 wowoelfe tischtennis`.split(/\s+/)
+);
+/** Ist das Passwort leicht zu erraten? (Liste, Benutzername, nur ein Zeichen) */
+export function weakPassword(pw, username = "") {
+  const p = String(pw || "").toLowerCase();
+  return WEAK_PASSWORDS.has(p) || (username && p === String(username).toLowerCase()) || /^(.)\1+$/.test(p);
+}
+/** Neue Passwörter: Länge prüfen und leicht zu erratende ablehnen. */
+function checkNewPassword(pw, username) {
+  if (pw.length < 8) fail(400, "Passwort braucht mindestens 8 Zeichen.");
+  if (pw.length > 200) fail(400, "Passwort ist zu lang.");
+  if (weakPassword(pw, username)) fail(400, "Dieses Passwort ist zu leicht zu erraten. Bitte ein anderes wählen.");
+}
 const USERNAME_HINT = "Benutzername: 3–50 Zeichen, nur a–z, 0–9, Punkt, Bindestrich, Unterstrich.";
 
 async function setPermissions(env, id, permissions) {
@@ -272,8 +300,7 @@ export async function handleKontoApi(request, env, path) {
       const password = String(b.password || "");
       const displayName = str(b.display_name, 80) || username;
       if (!USERNAME_RE.test(username)) fail(400, USERNAME_HINT);
-      if (password.length < 8) fail(400, "Passwort braucht mindestens 8 Zeichen.");
-      if (password.length > 200) fail(400, "Passwort ist zu lang.");
+      checkNewPassword(password, username);
       const exists = await env.DB.prepare("SELECT 1 FROM users WHERE username = ?").bind(username).first();
       if (exists) fail(409, "Benutzername ist schon vergeben.");
       const { n } = await env.DB.prepare("SELECT count(*) AS n FROM users WHERE pending = 1").first();
@@ -304,6 +331,8 @@ export async function handleKontoApi(request, env, path) {
         fail(401, "Benutzername oder Passwort falsch.");
       }
       loginFails.delete(ip);
+      const weak = weakPassword(b.password, row.username) || String(b.password).length < 8 ? 1 : 0;
+      if (weak !== (row.weak_pw || 0)) await env.DB.prepare("UPDATE users SET weak_pw = ? WHERE id = ?").bind(weak, row.id).run();
       if (row.pending) fail(403, "Dein Konto wartet noch auf Freischaltung durch den Admin.");
       const tok = randomToken();
       const keep = wantsKeep(b.remember);
@@ -358,10 +387,10 @@ export async function handleKontoApi(request, env, path) {
       requireLogin();
       const b = await readBody();
       const next = String(b.next || "");
-      if (next.length < 8) fail(400, "Neues Passwort braucht mindestens 8 Zeichen.");
+      checkNewPassword(next, user.username);
       const row = await env.DB.prepare("SELECT password_hash FROM users WHERE id = ?").bind(user.id).first();
       if (!(await bcrypt.compare(String(b.current || ""), row.password_hash))) fail(400, "Aktuelles Passwort ist falsch.");
-      await env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ?").bind(await bcrypt.hash(next, 10), user.id).run();
+      await env.DB.prepare("UPDATE users SET password_hash = ?, weak_pw = 0 WHERE id = ?").bind(await bcrypt.hash(next, 10), user.id).run();
       await env.DB.prepare("DELETE FROM sessions WHERE user_id = ? AND token <> ?").bind(user.id, user.token).run();
       return securityHeaders(json({ ok: true }));
     }
@@ -396,7 +425,7 @@ export async function handleKontoApi(request, env, path) {
       const username = str(b.username, 50).toLowerCase();
       const password = String(b.password || "");
       if (!USERNAME_RE.test(username)) fail(400, USERNAME_HINT);
-      if (password.length < 8) fail(400, "Passwort braucht mindestens 8 Zeichen.");
+      checkNewPassword(password, username);
       const exists = await env.DB.prepare("SELECT 1 FROM users WHERE username = ?").bind(username).first();
       if (exists) fail(409, "Benutzername ist schon vergeben.");
       const res = await env.DB.prepare(
@@ -441,8 +470,9 @@ export async function handleKontoApi(request, env, path) {
         }
       }
       if (b.password !== undefined && b.password !== "") {
-        if (String(b.password).length < 8) fail(400, "Passwort braucht mindestens 8 Zeichen.");
-        await env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ?")
+        const target = await env.DB.prepare("SELECT username FROM users WHERE id = ?").bind(id).first();
+        checkNewPassword(String(b.password), target && target.username);
+        await env.DB.prepare("UPDATE users SET password_hash = ?, weak_pw = 0 WHERE id = ?")
           .bind(await bcrypt.hash(String(b.password), 10), id)
           .run();
         await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id).run();

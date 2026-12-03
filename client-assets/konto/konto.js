@@ -114,7 +114,14 @@ function accountView() {
   if (can('quiz.create') || can('quiz.manage')) links.push(['/quiz/', 'Meine Quizze verwalten']);
   else links.push(['/quiz/', 'Quiz starten']);
   if (can('tournaments.manage') || can('players.manage') || can('results.enter')) links.push(['/tischtennis/admin', 'Turnierleitung']);
+  const warnung = S.me.weak_pw
+    ? `<section class="vh-card konto-warnung" role="alert">
+        <h2>Bitte ändere dein Passwort</h2>
+        <p>Dein Passwort steht auf der Liste der Standard- und Allerweltspasswörter. So etwas probieren Fremde als Erstes aus. Unter „Passwort ändern“ kannst du es sofort ersetzen.</p>
+      </section>`
+    : '';
   shell(`
+    ${warnung}
     <div class="konto-grid">
       <section class="vh-card pinned">
         <h2>Dein Konto</h2>
@@ -131,7 +138,7 @@ function accountView() {
       <form class="vh-card taped" data-form="password">
         <h2>Passwort ändern</h2>
         <label class="vh-field">Aktuelles Passwort<input name="current" type="password" required autocomplete="current-password"></label>
-        <label class="vh-field">Neues Passwort (mind. 8 Zeichen)<input name="next" type="password" minlength="8" required autocomplete="new-password"></label>
+        <label class="vh-field">Neues Passwort (mind. 8 Zeichen, kein Standardpasswort)<input name="next" type="password" minlength="8" required autocomplete="new-password"></label>
         <button class="vh-btn vh-btn-accent">Passwort ändern</button>
       </form>
     </div>`);
@@ -441,6 +448,7 @@ app.addEventListener('submit', async (e) => {
     return run(async () => {
       await api('/auth/password', { method: 'POST', body: formData(f) });
       f.reset();
+      S.me.weak_pw = false;
     }, 'Passwort geändert.');
   }
   if (kind === 'approve') {

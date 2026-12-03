@@ -68,3 +68,8 @@
 .guest-facts li { padding: .5rem 0 .5rem 1.1rem; border-bottom: 1px dashed var(--vh-line); position: relative; font-size: .95rem; }
 .guest-facts li:last-child { border-bottom: 0; }
 .guest-facts li::before { content: ""; position: absolute; left: 0; top: .95rem; width: .45rem; height: .45rem; background: var(--vh-area, var(--vh-club)); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+
+/* Warnung bei Standardpasswort: rot gerahmt, steht über allem anderen */
+.konto-warnung { border-left: 6px solid var(--vh-red, #e23b3b); margin-bottom: 1.25rem; }
+.konto-warnung h2 { color: var(--vh-red, #e23b3b); }
+.konto-warnung p { margin: 0; }

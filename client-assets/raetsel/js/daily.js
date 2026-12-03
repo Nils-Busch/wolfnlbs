@@ -5,7 +5,7 @@
  *   Daily.rng(seed)        – reproduzierbarer Zufall (gleiches Rätsel für alle)
  *   Daily.untilMidnight()  – Millisekunden bis zum nächsten Rätsel
  *   Daily.store            – localStorage mit JSON, fehlertolerant
- *   Daily.board(el, key, unit, mark) / Daily.submit(key, name, score)
+ *   Daily.board(el, key, unit, mark) / Daily.submit(key, name, score, extra)
  */
 const Daily = (() => {
   'use strict';
@@ -70,9 +70,9 @@ const Daily = (() => {
       return r.ok ? await r.json() : [];
     } catch { return []; }
   }
-  async function submit(k, name, score) {
+  async function submit(k, name, score, extra = {}) {
     const r = await fetch(`/api/spiele/scores/${k}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, score }),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...extra, name, score }),
     });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data.error || 'Eintragen fehlgeschlagen');

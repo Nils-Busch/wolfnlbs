@@ -9,7 +9,7 @@
 <link rel="preload" href="/shared/fonts/barlow-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/shared/fonts/barlow-500.woff2" as="font" type="font/woff2" crossorigin>
 <title>Tagesrätsel – Vereinsheim</title>
-<meta name="description" content="Jeden Tag neu: Wordle, Städteraten, Connections, Nonogramm und Puzzle mit Tagesbestenliste.">
+<meta name="description" content="Jeden Tag neu: Wordle, Städteraten, Connections, Nonogramm, Puzzle, Sudoku und Wortleiter mit Tagesbestenliste.">
 <link rel="icon" href="/shared/icons/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/shared/vereinsheim.css">
 <link rel="stylesheet" href="/raetsel/uebersicht.css">
@@ -44,11 +44,11 @@
           <text class="w-name" x="90" y="57">TAGESRÄTSEL</text>
         </g>
       </svg></h1>
-    <p id="rtDate">Sechs Rätsel, jeden Tag neu und für alle dieselben. Wer ist heute am schnellsten?</p>
+    <p id="rtDate">Sieben Rätsel, jeden Tag neu und für alle dieselben. Wer ist heute am schnellsten?</p>
   </div>
 
   <section class="vh-filz rt-tafel" aria-label="Stand heute">
-    <p id="rtStand">Heute 0 von 6 gelöst</p>
+    <p id="rtStand">Heute 0 von 7 gelöst</p>
     <p class="rt-uhr" aria-live="off">Neue Rätsel in <span id="rtClock">–</span></p>
   </section>
 
@@ -89,15 +89,21 @@
       <p>Ziffern 1 bis 9 in jede Zeile, Spalte und jeden Block. Heute in der Stufe „Mittel“, mit genau einer Lösung.</p>
       <span class="rt-state">Heute lösen</span>
     </a>
+    <a class="rt-card rt-quer" id="rtLeiter" href="/raetsel/wortleiter.html">
+      <span class="rt-art" aria-hidden="true"><span class="wl-art"><i><b>W</b><b>O</b><b>R</b><b>T</b></i><i><b>W</b><b class="g">E</b><b>R</b><b>T</b></i><i><b>W</b><b class="g">E</b><b class="g">I</b><b>T</b></i><i class="neu"><b>W</b><b class="g">E</b><b class="g">I</b><b class="g">N</b></i></span></span>
+      <h2>Wortleiter</h2>
+      <p>Vom Start- zum Zielwort, bei jedem Schritt ändert sich genau ein Buchstabe. Jedes Zwischenwort muss ein echtes Wort sein. Wer schafft den kürzesten Weg?</p>
+      <span class="rt-state">Heute klettern</span>
+    </a>
   </div>
   <a class="rt-lb-link" href="/raetsel/bestenliste.html">Ewige Bestenliste: Punkte, Serien und Rekorde</a>
 </main>
-<footer class="vh-footer">Wordle-Wortliste: german-pos-dict (CC BY-SA 4.0). Städte: GeoNames (CC BY 4.0), Karte: Natural Earth.</footer>
+<footer class="vh-footer">Wortlisten (Wordle, Wortleiter): german-pos-dict (CC BY-SA 4.0). Städte: GeoNames (CC BY 4.0), Karte: Natural Earth.</footer>
 <script src="/raetsel/js/daily.js"></script>
 <script>
   (() => {
     const today = Daily.today();
-    document.getElementById('rtDate').textContent = `${Daily.longDate(today)}: sechs Rätsel, jeden Tag neu und für alle dieselben. Wer ist heute am schnellsten?`;
+    document.getElementById('rtDate').textContent = `${Daily.longDate(today)}: sieben Rätsel, jeden Tag neu und für alle dieselben. Wer ist heute am schnellsten?`;
     const clock = document.getElementById('rtClock');
     const tick = () => { clock.textContent = Daily.fmtCountdown(Daily.untilMidnight()); };
     tick();
@@ -123,7 +129,9 @@
     if (j && j.date === today && j.done) mark('rtJig', true, `Fertig in ${Math.floor(j.elapsed / 60)}:${String(j.elapsed % 60).padStart(2, '0')}`);
     const su = Daily.store.get('sudoku-day');
     if (su && su.date === today && su.done) mark('rtSudoku', true, `Gelöst in ${Math.floor(su.elapsed / 60)}:${String(su.elapsed % 60).padStart(2, '0')}`);
-    document.getElementById('rtStand').textContent = solved === 6 ? 'Heute alle 6 gelöst' : `Heute ${solved} von 6 gelöst`;
+    const wl = Daily.store.get('leiter-day');
+    if (wl && wl.date === today && wl.done) mark('rtLeiter', true, `Geschafft in ${wl.pfad.length - 1} Schritten`);
+    document.getElementById('rtStand').textContent = solved === 7 ? 'Heute alle 7 gelöst' : `Heute ${solved} von 7 gelöst`;
   })();
 </script>
 <script src="/shared/wimpel.js"></script>

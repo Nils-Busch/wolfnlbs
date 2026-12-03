@@ -77,3 +77,16 @@
 .rt-uebersicht + .vh-footer { padding-top: 1rem; }
 
 @media (prefers-reduced-motion: reduce) { .rt-card * { animation: none !important; transition: none !important; } }
+
+/* Siebtes Rätsel: quer über die ganze Zeile, Bild links, Text rechts */
+.rt-card.rt-quer { grid-column: 1 / -1; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr auto; column-gap: 1.4rem; }
+.rt-card.rt-quer .rt-art { grid-row: 1 / -1; align-self: center; height: auto; }
+@media (max-width: 640px) { .rt-card.rt-quer { grid-column: auto; grid-template-columns: 1fr; } .rt-card.rt-quer .rt-art { grid-row: auto; } }
+.rt-art .wl-art { display: grid; gap: 4px; padding: 0 7px; background: linear-gradient(90deg, #b98a4e 0 5px, transparent 5px calc(100% - 5px), #b98a4e calc(100% - 5px)); }
+.rt-art .wl-art i { display: flex; gap: 3px; font-style: normal; }
+.rt-art .wl-art b { width: 17px; height: 17px; display: grid; place-items: center; font: 800 .7rem var(--vh-display); color: #16201b; background: #f3f1e8; border-radius: 3px; }
+.rt-art .wl-art b.g { background: #179e5e; color: #fff; }
+.rt-card:is(:hover, :focus-visible) .wl-art .neu { animation: wl-art-rein .4s var(--vh-ease-hop, ease) both; }
+@keyframes wl-art-rein { from { transform: translateY(-8px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .rt-card .wl-art .neu { animation: none !important; } }
+.rt-card.rt-quer p { max-width: 62ch; }

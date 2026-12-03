@@ -121,6 +121,19 @@ try {
   (await send("/quiz/", besuch)).status === 401 ? ok("Recht entzogen: Gastlinks gelten nicht mehr") : bad("Gastlink gilt nach Rechteentzug");
   (await send(`/api/konto/users/${wart.id}`, admin, { method: "DELETE", body: "{}" })).ok && (await send(`/api/konto/users/${ggId}`, admin, { method: "DELETE", body: "{}" })).ok ? ok("Testkonten gelöscht") : bad("Testkonten löschen");
 
+  // Standardpasswörter: neue werden abgelehnt, bestehende markiert
+  (await send("/api/konto/users", admin, { method: "POST", body: JSON.stringify({ username: "schwach", password: "passwort" }) })).status === 400 ? ok("Standardpasswort beim Anlegen abgelehnt") : bad("Standardpasswort angenommen");
+  (await send("/api/konto/auth/password", admin, { method: "POST", body: JSON.stringify({ current: ADMIN_PW, next: "12345678" }) })).status === 400 ? ok("Standardpasswort beim Ändern abgelehnt") : bad("Standardpasswort beim Ändern angenommen");
+  (await (await send("/api/konto/auth/me", admin)).json()).user?.weak_pw === false ? ok("starkes Admin-Passwort ohne Warnung") : bad("Warnung trotz starkem Passwort");
+
+  // Wortleiter: Weg wird auf dem Server nachgerechnet
+  const L = await import("../client-assets/raetsel/js/wortleiter-core.js");
+  const heute = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date());
+  const lr = L.tagesRaetsel(heute);
+  const lkey = `/api/spiele/scores/leiter${heute.replaceAll("-", "")}`;
+  (await send(lkey, admin, { method: "POST", body: JSON.stringify({ name: "x", score: 1, path: [lr.start, lr.ziel] }) })).status === 400 ? ok("Wortleiter: Sprung abgelehnt") : bad("Wortleiter: Sprung angenommen");
+  (await send(lkey, admin, { method: "POST", body: JSON.stringify({ name: "x", score: 42, path: L.bestweg(lr.start, lr.ziel) }) })).ok ? ok("Wortleiter: Bestweg eingetragen") : bad("Wortleiter: Bestweg abgelehnt");
+
   for (const path of ["/", "/spiele/", "/spiele/gruppe/", "/spiele/games/maexchen.html", "/spiele/games/kloetzchen.html", "/raetsel/puzzle.html", "/shared/theme.js", "/shared/look.js", "/quiz/", "/raetsel/", "/konto/", "/tischtennis/", "/tischtennis/rangliste", "/tischtennis/live", "/datenschutz", "/robots.txt", "/manifest.webmanifest", "/sw.js", "/woelfe/"]) {
     const r = await send(path, admin, { redirect: "follow" });
     r.ok ? ok(`GET ${path}`) : bad(`GET ${path} -> ${r.status}`);
