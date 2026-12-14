@@ -324,7 +324,7 @@ a { color: inherit; }
 
 /* ---------- Reiter ---------- */
 .vh-tabs {
-  display: inline-flex; gap: 1.4rem; margin-bottom: 1.4rem; flex-wrap: wrap;
+  display: inline-flex; gap: .2rem 1.4rem; margin-bottom: 1.4rem; flex-wrap: wrap;
   border-bottom: 1px solid var(--vh-line); padding: 0; background: none; border-radius: 0;
 }
 .vh-tabs button {
@@ -419,7 +419,7 @@ a { color: inherit; }
 .vh-sound-btn:hover { transform: scale(1.08); }
 
 /* Privat-Hinweis & Datenschutz (von /shared/pwa.js eingefügt) */
-.vh-legal { display: flex; justify-content: center; gap: 1.2rem; margin: 2rem 0 1.4rem; font-size: .8rem; opacity: .7; }
+.vh-legal { display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem 1.2rem; margin: 2rem 1rem 1.4rem; font-size: .8rem; opacity: .7; text-align: center; }
 .vh-legal a { color: inherit; }
 .vh-legal a:hover { opacity: 1; }
 .vh-install[hidden] { display: none; }

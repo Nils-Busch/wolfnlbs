@@ -66,6 +66,16 @@ wrangler.jsonc          Die komplette Cloudflare-Konfiguration
   Wer sich noch mit so einem alten Passwort anmeldet, sieht auf der Konto-Seite eine rote Warnung,
   bis es geändert ist. Ein Test (`tests/geheimnisse.test.js`) schlägt an, sobald in
   `wrangler.jsonc` ein Eintrag wie `PASSWORD`, `SECRET` oder `TOKEN` auftaucht.
+- **Feedback:** „Feedback geben“ steht unten auf jeder normalen Seite (`/feedback/`). Alle im
+  Vereinsheim können Ideen, Fehler oder Lob schicken (höchstens 5 in 10 Minuten pro Gerät).
+  Lesen, abhaken und löschen kann nur, wer Konten verwaltet: **Konto → Feedback**, neue
+  Rückmeldungen zählen im roten Abzeichen oben rechts mit. Erledigtes verschwindet nach 180 Tagen.
+  Gespeichert werden Art, Text, Herkunftsseite und Name bzw. Konto, keine IP (`worker/src/feedback.js`).
+- **Übersicht aller Konten:** **Konto → Übersicht** (nur mit „Konten freischalten & Rechte
+  vergeben“) zeigt pro Konto Status, zuletzt aktiv, letzte Anmeldung, angemeldete Geräte,
+  Rechte, Tagesrätsel (Tage, Punkte, Spiele), Quizze, Gastlinks/Einladungen und Feedback,
+  sortierbar; aufklappen zeigt die Details. „Zuletzt aktiv“ wird höchstens alle 10 Minuten
+  gespeichert (`users.last_seen`), die letzte Anmeldung beim Einloggen (`users.last_login`).
 - **Auf allen Geräten abmelden:** unter **Konto → Mein Konto**, z. B. wenn ein Handy verloren ging.
 - Ohne besondere Rechte kann man sich anmelden und **freigegebene Quizze starten**.
 - **Mitspielen** bei Quiz, Werwolf und Spielen geht immer **ohne Konto**.
@@ -150,7 +160,10 @@ Wer sein Handy neu lädt, landet wieder auf seinem Platz.
     tippen markiert (alle sehen es), nochmal tippen deckt auf. Wer zuerst alle eigenen Agenten
     findet, gewinnt; wer den Doppelagenten 💣 aufdeckt, verliert sofort. Hinweise, die in einem
     Wort auf dem Feld stecken, lehnt das Spiel ab. Einstellbar: 1–3 Partien, Zeit pro Zug, eigene
-    Wörter (bis zu 10 pro Feld gemischt oder nur eigene). Logik in `worker/src/spiele/teamGames.js`.
+    Wörter (bis zu 10 pro Feld gemischt oder nur eigene) und **Frühere Hinweise**: „für alle
+    sichtbar“ (Standard) zeigt alle Hinweise der Partie mit den aufgedeckten Karten – am großen
+    Bildschirm als Spalte neben dem Feld, am Handy als aufklappbare Liste unter dem Feld; „aus“
+    zeigt nur den laufenden Hinweis. Logik in `worker/src/spiele/teamGames.js`.
   - **Erklärbär** (Teams, ab 4 Personen) – reihum erklärt eine Person ihrem Team Begriffe gegen
     die Uhr (45/60/90 Sekunden), ohne die fünf verbotenen Wörter zu sagen. Das andere Team sieht
     die Karte am Handy mit und drückt **„Verboten!“** (−1). Erraten +1, Überspringen 0. Eigene

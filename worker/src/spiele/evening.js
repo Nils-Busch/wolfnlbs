@@ -6,7 +6,7 @@ export function defaultSettings(game) {
   if (game === "kniffel") return { rounds: 13 };
   if (game === "maexchen") return { lives: 3, botLevel: "medium" };
   if (game === "draw") return { rounds: 2, seconds: 80, words: [], wordMode: "mix" };
-  if (game === "agent") return { rounds: 1, seconds: 0, words: [], wordMode: "mix" };
+  if (game === "agent") return { rounds: 1, seconds: 0, words: [], wordMode: "mix", history: "on" };
   if (game === "explain") return { rounds: 3, seconds: 60, cards: [], cardMode: "mix" };
   return { rounds: 5, seconds: 90, categories: ["Stadt", "Land", "Fluss", "Name", "Tier", "Beruf"] };
 }

@@ -27,7 +27,10 @@
     if (!body || !body.classList.contains('vh-body') || body.classList.contains('no-legal') || document.querySelector('.vh-legal')) return;
     const f = document.createElement('p');
     f.className = 'vh-legal';
-    f.innerHTML = '<span>Privat – nur für Freunde und Familie</span><a href="/datenschutz">Datenschutz</a>';
+    f.innerHTML = '<span>Privat – nur für Freunde und Familie</span><a class="vh-fb-link">Feedback geben</a><a href="/datenschutz">Datenschutz</a>';
+    const fb = f.querySelector('.vh-fb-link');
+    if (body.classList.contains('vh-guest')) fb.remove(); // Turnier-Gäste kommen nicht hinter das Tor
+    else fb.href = '/feedback/?von=' + encodeURIComponent(location.pathname);
     body.appendChild(f);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', legal); else legal();

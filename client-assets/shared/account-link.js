@@ -30,7 +30,7 @@
   fetch('/api/konto/auth/me', { credentials: 'same-origin' })
     .then((r) => (r.ok ? r.json() : null))
     .then((me) => {
-      const v = me && me.user ? { name: me.user.display_name, pending: me.pendingCount || 0 } : null;
+      const v = me && me.user ? { name: me.user.display_name, pending: me.pendingCount || 0, fb: me.feedbackNew || 0 } : null;
       if (me && me.user && window.VHLook) window.VHLook.sync(me.user.prefs && me.user.prefs.look); // Aussehen vom Konto
       if (!H) return;
       H.cache(v);

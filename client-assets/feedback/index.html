@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="/shared/theme.js"></script>
+<link rel="expect" href="#vh-kopf-ende" blocking="render">
+<link rel="preload" href="/shared/fonts/barlow-condensed-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/shared/fonts/barlow-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/shared/fonts/barlow-500.woff2" as="font" type="font/woff2" crossorigin>
+<title>Feedback – Vereinsheim</title>
+<meta name="theme-color" content="#e6ebe3">
+<link rel="stylesheet" href="/shared/vereinsheim.css">
+<link rel="stylesheet" href="/feedback/feedback.css">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/shared/icons/apple-touch-icon.png">
+<script src="/shared/pwa.js" defer></script>
+</head>
+<body class="vh-body no-legal">
+<header class="vh-header">
+  <a class="vh-brand" href="/"><span class="dot"></span>Vereinsheim</a>
+  <nav>
+    <a href="/woelfe/">WoWölfe</a>
+    <a href="/quiz/">Quiz</a>
+    <a href="/spiele/">Spielegalerie</a>
+    <a href="/raetsel/">Tagesrätsel</a>
+    <a href="/tischtennis/">Turniere</a>
+  </nav>
+  <button type="button" class="vh-look-btn" title="Aussehen" aria-label="Aussehen ändern" aria-expanded="false">Aussehen</button>
+  <a class="vh-account" href="/konto/">Anmelden</a>
+</header>
+<script id="vh-kopf-ende">VHHead()</script>
+<main class="fb">
+  <section class="fb-zettel" id="fbZettel">
+    <h1 class="vh-h1">Feedback</h1>
+    <p class="fb-intro">Was fehlt, was hakt, was gefällt? Nur der Admin liest mit.</p>
+    <form id="fbForm" novalidate>
+      <fieldset class="fb-arten">
+        <legend>Worum geht es?</legend>
+        <label><input type="radio" name="kind" value="idee" checked><span>Idee</span></label>
+        <label><input type="radio" name="kind" value="fehler"><span>Fehler</span></label>
+        <label><input type="radio" name="kind" value="lob"><span>Lob</span></label>
+        <label><input type="radio" name="kind" value="sonstiges"><span>Sonstiges</span></label>
+      </fieldset>
+      <label class="vh-field">Deine Nachricht
+        <textarea name="text" rows="6" maxlength="2000" required placeholder="Zum Beispiel: Bei Agentenrunde wäre es schön, wenn …"></textarea>
+        <span class="fb-zaehler" id="fbCount">0 / 2000</span>
+      </label>
+      <label class="vh-field" id="fbNameField">Dein Name (freiwillig)
+        <input name="name" maxlength="40" autocomplete="nickname">
+      </label>
+      <p class="vh-hint" id="fbVon" hidden></p>
+      <p class="fb-fehler" id="fbErr" role="alert"></p>
+      <button class="vh-btn vh-btn-accent">Abschicken</button>
+    </form>
+  </section>
+  <section class="fb-danke" id="fbDanke" hidden tabindex="-1">
+    <h1 class="vh-h1">Danke!</h1>
+    <p>Deine Nachricht ist angekommen.</p>
+    <p class="vh-row"><a class="vh-btn" id="fbZurueck" href="/">Zurück</a><button type="button" class="vh-btn" id="fbNochmal">Noch etwas schreiben</button></p>
+  </section>
+  <p class="fb-klein">Gespeichert werden Art, Text, die Seite, von der du kommst, und dein Name bzw. dein Konto. Keine IP-Adresse. Mehr unter <a href="/datenschutz">Datenschutz</a>.</p>
+</main>
+<script src="/feedback/feedback.js"></script>
+<script src="/shared/account-link.js"></script>
+</body>
+</html>

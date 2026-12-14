@@ -217,12 +217,13 @@
   function headShow(a, v) {
     a.textContent = v ? v.name : 'Anmelden';
     a.title = v ? 'Mein Konto' : '';
-    a.href = v && v.pending > 0 ? '/konto/#users' : '/konto/';
-    if (v && v.pending > 0) {
+    var p = (v && v.pending) || 0, f = (v && v.fb) || 0;
+    a.href = p > 0 ? '/konto/#users' : f > 0 ? '/konto/#feedback' : '/konto/';
+    if (p + f > 0) {
       var b = document.createElement('span');
       b.className = 'vh-badge';
-      b.textContent = String(v.pending);
-      b.title = v.pending + ' Konto/Konten warten auf Freischaltung';
+      b.textContent = String(p + f);
+      b.title = [p ? p + ' Konto/Konten warten auf Freischaltung' : '', f ? f + ' neue Rückmeldung(en)' : ''].filter(Boolean).join(', ');
       a.appendChild(b);
     }
   }

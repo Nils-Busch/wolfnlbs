@@ -37,6 +37,7 @@ import {
   handleErrors,
 } from "./http.js";
 import { issueAccessCookie, accessOrigin, dropGuestLinks } from "../zugang/gate.js";
+import { newFeedbackCount } from "../feedback.js";
 
 export const PERMISSIONS = [
   { key: "users.manage", label: "Konten freischalten & Rechte vergeben", area: "Konten" },
@@ -107,6 +108,14 @@ export async function ensureAccounts(env) {
   // Migration: persönliche Einstellungen (Aussehen) als JSON
   if (!cols.results.some((c) => c.name === "prefs")) {
     await env.DB.prepare("ALTER TABLE users ADD COLUMN prefs TEXT").run();
+  }
+
+  // Migration: letzte Anmeldung und letzte Aktivität (für die Konten-Übersicht)
+  if (!cols.results.some((c) => c.name === "last_login")) {
+    await env.DB.prepare("ALTER TABLE users ADD COLUMN last_login INTEGER").run();
+  }
+  if (!cols.results.some((c) => c.name === "last_seen")) {
+    await env.DB.prepare("ALTER TABLE users ADD COLUMN last_seen INTEGER").run();
   }
 
   // Migration: Merker für leicht zu erratende Passwörter (siehe weakPassword)
@@ -186,7 +195,7 @@ export async function getUser(request, env) {
   const token = readCookie(request, "sid");
   if (!token) return null;
   const row = await env.DB.prepare(
-    `SELECT u.id, u.username, u.display_name, u.prefs, u.weak_pw, s.expires_at AS session_expires, s.keep AS session_keep FROM sessions s
+    `SELECT u.id, u.username, u.display_name, u.prefs, u.weak_pw, u.last_seen, s.expires_at AS session_expires, s.keep AS session_keep FROM sessions s
      JOIN users u ON u.id = s.user_id
      WHERE s.token = ? AND s.expires_at > ? AND u.active = 1 AND u.pending = 0`
   )
@@ -194,7 +203,12 @@ export async function getUser(request, env) {
     .first();
   if (!row) return null;
   const perms = await env.DB.prepare("SELECT permission FROM user_permissions WHERE user_id = ?").bind(row.id).all();
-  const { session_expires, session_keep, ...u } = row;
+  // Zuletzt aktiv: höchstens alle 10 Minuten schreiben
+  const now = Date.now();
+  if (!row.last_seen || now - row.last_seen > 10 * 60_000) {
+    await env.DB.prepare("UPDATE users SET last_seen = ? WHERE id = ?").bind(now, row.id).run();
+  }
+  const { session_expires, session_keep, last_seen, ...u } = row;
   return { ...u, weak_pw: !!row.weak_pw, prefs: parsePrefs(row.prefs), token, session: { expires: session_expires, keep: !!session_keep }, permissions: perms.results.map((r) => r.permission) };
 }
 
@@ -253,6 +267,8 @@ async function assertAdminRemains(env) {
 
 export async function deleteUserCascade(env, id) {
   await dropGuestLinks(env, id);
+  // Feedback bleibt (mit Namen), verliert aber die Verbindung zum Konto
+  await env.DB.prepare("UPDATE feedback SET user_id = NULL WHERE user_id = ?").bind(id).run().catch(() => {});
   await env.DB.batch([
     env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id),
     env.DB.prepare("DELETE FROM user_permissions WHERE user_id = ?").bind(id),
@@ -332,7 +348,7 @@ export async function handleKontoApi(request, env, path) {
       }
       loginFails.delete(ip);
       const weak = weakPassword(b.password, row.username) || String(b.password).length < 8 ? 1 : 0;
-      if (weak !== (row.weak_pw || 0)) await env.DB.prepare("UPDATE users SET weak_pw = ? WHERE id = ?").bind(weak, row.id).run();
+      await env.DB.prepare("UPDATE users SET weak_pw = ?, last_login = ?, last_seen = ? WHERE id = ?").bind(weak, Date.now(), Date.now(), row.id).run();
       if (row.pending) fail(403, "Dein Konto wartet noch auf Freischaltung durch den Admin.");
       const tok = randomToken();
       const keep = wantsKeep(b.remember);
@@ -361,10 +377,12 @@ export async function handleKontoApi(request, env, path) {
       if (!user) return securityHeaders(json({ user: null, permissionInfo: PERMISSIONS }));
       const { token: _t, session, ...u } = user;
       let pendingCount = 0;
+      let feedbackNew = 0;
       if (hasPerm(user, "users.manage")) {
         pendingCount = (await env.DB.prepare("SELECT count(*) AS n FROM users WHERE pending = 1").first()).n;
+        feedbackNew = await newFeedbackCount(env);
       }
-      const res = securityHeaders(json({ user: { ...u, keep: session.keep }, allPermissions: ALL_PERMISSIONS, permissionInfo: PERMISSIONS, pendingCount }));
+      const res = securityHeaders(json({ user: { ...u, keep: session.keep }, allPermissions: ALL_PERMISSIONS, permissionInfo: PERMISSIONS, pendingCount, feedbackNew }));
       // „Angemeldet bleiben“: bei Benutzung wieder auf volle Länge verlängern
       if (session.keep && needsRenewal(session.expires, KEEP_MS)) {
         await env.DB.prepare("UPDATE sessions SET expires_at = ? WHERE token = ?").bind(Date.now() + KEEP_MS, user.token).run();
@@ -393,6 +411,49 @@ export async function handleKontoApi(request, env, path) {
       await env.DB.prepare("UPDATE users SET password_hash = ?, weak_pw = 0 WHERE id = ?").bind(await bcrypt.hash(next, 10), user.id).run();
       await env.DB.prepare("DELETE FROM sessions WHERE user_id = ? AND token <> ?").bind(user.id, user.token).run();
       return securityHeaders(json({ ok: true }));
+    }
+
+    /* ---------- Übersicht aller Konten (nur Admin) ----------
+       Pro Konto: Status, Rechte, letzte Anmeldung und Aktivität, angemeldete
+       Geräte, Tagesrätsel, Quizze, Einladungen/Gastlinks und Feedback. Wenige
+       gruppierte Abfragen statt einer pro Konto. */
+    if (path === "/overview" && method === "GET") {
+      requirePerm("users.manage");
+      const now = Date.now();
+      const all = async (sql, ...binds) => {
+        try { return (await env.DB.prepare(sql).bind(...binds).all()).results; } catch { return []; } // Tabelle evtl. noch nicht da
+      };
+      const [users, perms, sess, daily, games, quizzes, invites, fb] = await Promise.all([
+        all("SELECT id, username, display_name, active, pending, created_at, via, weak_pw, last_login, last_seen FROM users ORDER BY pending DESC, display_name"),
+        all("SELECT user_id, permission FROM user_permissions"),
+        all("SELECT user_id, count(*) AS n FROM sessions WHERE expires_at > ? GROUP BY user_id", now),
+        all("SELECT user_id, count(DISTINCT date) AS days, sum(points) AS points, max(date) AS last FROM daily_results WHERE user_id IS NOT NULL GROUP BY user_id"),
+        all("SELECT user_id, game, count(*) AS n FROM daily_results WHERE user_id IS NOT NULL GROUP BY user_id, game"),
+        all("SELECT owner_id AS user_id, count(*) AS n, sum(shared) AS shared FROM quizzes GROUP BY owner_id"),
+        all("SELECT created_by AS user_id, guest, count(*) AS n, sum(CASE WHEN expires_at IS NULL OR expires_at > ? THEN 1 ELSE 0 END) AS active, sum(uses) AS uses FROM access_invites GROUP BY created_by, guest", now),
+        all("SELECT user_id, count(*) AS n FROM feedback WHERE user_id IS NOT NULL GROUP BY user_id"),
+      ]);
+      const by = (rows) => new Map(rows.map((r) => [r.user_id, r]));
+      const S = by(sess), D = by(daily), Q = by(quizzes), F = by(fb);
+      const accounts = users.map((u) => {
+        const inv = invites.filter((r) => r.user_id === u.id);
+        const sum = (g, k) => inv.filter((r) => !!r.guest === g).reduce((a, r) => a + (r[k] || 0), 0);
+        return {
+          ...u,
+          active: !!u.active,
+          pending: !!u.pending,
+          weak_pw: !!u.weak_pw,
+          permissions: perms.filter((p) => p.user_id === u.id).map((p) => p.permission),
+          devices: S.get(u.id)?.n || 0,
+          daily: { days: D.get(u.id)?.days || 0, points: D.get(u.id)?.points || 0, last: D.get(u.id)?.last || null,
+            games: Object.fromEntries(games.filter((g) => g.user_id === u.id).map((g) => [g.game, g.n])) },
+          quizzes: { n: Q.get(u.id)?.n || 0, shared: Q.get(u.id)?.shared || 0 },
+          guestLinks: { n: sum(true, "n"), active: sum(true, "active"), uses: sum(true, "uses") },
+          invites: { n: sum(false, "n"), active: sum(false, "active"), uses: sum(false, "uses") },
+          feedback: F.get(u.id)?.n || 0,
+        };
+      });
+      return securityHeaders(json({ now, accounts }));
     }
 
     /* ---------- Benutzerverwaltung ---------- */

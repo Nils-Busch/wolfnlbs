@@ -73,3 +73,65 @@
 .konto-warnung { border-left: 6px solid var(--vh-red, #e23b3b); margin-bottom: 1.25rem; }
 .konto-warnung h2 { color: var(--vh-red, #e23b3b); }
 .konto-warnung p { margin: 0; }
+
+/* ---------- Übersicht aller Konten ----------
+   Eine Zeile pro Konto wie in einer Tabelle; aufklappen zeigt die Details.
+   Auf dem Handy werden die Spalten zu beschrifteten Kacheln. */
+.ov-zahlen { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .75rem; margin-bottom: 1.5rem; }
+.ov-zahlen div { background: var(--vh-surface); border: 1px solid var(--vh-line); border-radius: 14px; padding: .8rem 1rem; display: grid; gap: .1rem; }
+.ov-zahlen b { font: 800 2rem/1 var(--vh-display); color: var(--vh-ink); }
+.ov-zahlen span { font-size: .88rem; color: var(--vh-ink-soft); }
+.ov-zahlen .achtung { border-color: var(--vh-red); }
+.ov-zahlen .achtung b { color: var(--vh-red-deep); }
+.ov-kopf { display: flex; align-items: end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: .6rem; }
+.ov-kopf h2 { margin: 0; }
+.ov-sort { display: flex; align-items: center; gap: .5rem; font-size: .9rem; color: var(--vh-ink-soft); }
+.ov-sort select { font: inherit; padding: .3rem .5rem; border-radius: 8px; border: 1px solid var(--vh-line-strong); background: var(--vh-surface); color: var(--vh-ink); }
+.ov-liste { display: grid; gap: .4rem; }
+.ov-zeile { display: grid; grid-template-columns: minmax(200px, 2.2fr) 1.1fr .6fr .6fr 1.2fr .6fr .8fr; gap: .6rem; align-items: center; padding: .65rem 1rem; }
+.ov-titel { font-size: .8rem; font-weight: 700; color: var(--vh-ink-soft); padding-block: .2rem; }
+.ov-konto { background: var(--vh-surface); border: 1px solid var(--vh-line); border-radius: 12px; }
+.ov-konto[open] { border-color: var(--vh-line-strong); box-shadow: var(--vh-shadow); }
+.ov-konto.wartet { border-left: 5px solid var(--vh-yellow); }
+.ov-konto.aus { opacity: .7; }
+.ov-konto summary { cursor: pointer; list-style: none; }
+.ov-konto summary::-webkit-details-marker { display: none; }
+.ov-konto summary:hover { background: var(--vh-surface-2); border-radius: 12px; }
+.ov-konto summary:focus-visible { outline: 3px solid var(--vh-club); outline-offset: 2px; border-radius: 12px; }
+.ov-name small { color: var(--vh-ink-soft); }
+.ov-pill { display: inline-block; font-size: .72rem; font-weight: 700; padding: .05rem .45rem; border-radius: 999px; background: var(--vh-surface-2); color: var(--vh-ink-soft); vertical-align: 1px; }
+.ov-pill.wait { background: var(--vh-yellow); color: #3a2c00; }
+.ov-pill.off { background: var(--vh-ink-soft); color: #fff; }
+.ov-pill.warn { background: var(--vh-red); color: #fff; }
+.ov-details { padding: .2rem 1rem 1rem; border-top: 1px dashed var(--vh-line); }
+.ov-details dl { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1.2rem; margin: .8rem 0; }
+.ov-details dt { font-weight: 700; color: var(--vh-ink-soft); font-size: .9rem; }
+.ov-details dd { margin: 0; }
+.ov-recht { display: inline-block; margin: 0 .3rem .3rem 0; padding: .1rem .5rem; border-radius: 6px; background: var(--vh-surface-2); font-size: .85rem; }
+@media (max-width: 760px) {
+  .ov-titel { display: none; }
+  .ov-zeile { grid-template-columns: repeat(3, 1fr); }
+  .ov-zeile .ov-name { grid-column: 1 / -1; }
+  .ov-zeile [data-l]::before { content: attr(data-l); display: block; font-size: .72rem; color: var(--vh-ink-soft); }
+  .ov-details dl { grid-template-columns: 1fr; gap: .1rem; }
+  .ov-details dd { margin-bottom: .5rem; }
+}
+
+/* ---------- Feedback (Admin) ---------- */
+.fb-filter { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.fb-filter button { font: 600 .92rem var(--vh-body); padding: .4rem .85rem; border-radius: 999px; border: 1px solid var(--vh-line-strong); background: var(--vh-surface); color: var(--vh-ink); cursor: pointer; }
+.fb-filter button span { margin-left: .25rem; color: var(--vh-ink-soft); }
+.fb-filter button.on { background: var(--vh-ink); color: var(--vh-surface); border-color: var(--vh-ink); }
+.fb-filter button.on span { color: inherit; opacity: .75; }
+.fb-liste { display: grid; gap: .9rem; }
+.fb-item header { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; margin-bottom: .5rem; }
+.fb-item time { margin-left: auto; font-size: .85rem; color: var(--vh-ink-soft); }
+.fb-wer small { color: var(--vh-ink-soft); }
+.fb-art { font: 700 .78rem var(--vh-body); padding: .12rem .55rem; border-radius: 6px; color: #fff; background: var(--vh-ink-soft); }
+.fb-art.idee { background: var(--vh-blue); }
+.fb-art.fehler { background: var(--vh-red); }
+.fb-art.lob { background: var(--vh-green); }
+.fb-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 .6rem; font-size: 1.02rem; line-height: 1.5; }
+.fb-item.erledigt { opacity: .65; }
+.fb-item.neu { border-left: 5px solid var(--vh-club); }
+.fb-fuss { margin-top: 1rem; }

@@ -466,6 +466,7 @@
     }
     if (s.game === 'agent') {
       return `<form class="gp-settings" id="setForm"><label>Partien <select name="rounds">${[1, 2, 3].map((n) => `<option value="${n}" ${s.settings.rounds === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label>Frühere Hinweise <select name="history">${[['on', 'für alle sichtbar'], ['off', 'aus – merken!']].map(([k, l]) => `<option value="${k}" ${(s.settings.history || 'on') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label>Zeit pro Zug <select name="seconds">${[[0, 'ohne Zeitlimit'], [60, '1 Minute'], [90, '1½ Minuten'], [120, '2 Minuten'], [180, '3 Minuten']].map(([n, l]) => `<option value="${n}" ${s.settings.seconds === n ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         ${s.wordsText != null ? `<details class="dr-own" ${s.settings.wordCount ? 'open' : ''}><summary>Eigene Wörter${s.settings.wordCount ? ` (${s.settings.wordCount})` : ''}</summary>
           <textarea name="words" rows="4" maxlength="6000" placeholder="Ein Wort pro Zeile, z. B. Vereinsheim, Grillfest, Sauna">${esc(s.wordsText)}</textarea>
@@ -909,18 +910,34 @@
     return `<div class="ag-status t${t}" data-k="st-g${t}"><span class="ag-clue" data-k="clue-${esc(ag.clue.word)}">${esc(ag.clue.word)} <em>${ag.clue.n}</em></span><span>Team ${TEAM[t]} rät · noch ${left} ${left === 1 ? 'Versuch' : 'Versuche'}</span></div>`;
   }
   const agLeftLabels = (s) => [0, 1].map((t) => `noch ${s.ag.left[t]} ${s.ag.left[t] === 1 ? 'Agent' : 'Agenten'}`);
-  function agLog(s) {
-    const log = (s.ag.log || []).slice().reverse();
-    if (!log.length) return '';
+  // Hinweis-Verlauf der Partie: neuester oben, je Hinweis die aufgedeckten Karten
+  // und wie viele davon eigene Agenten waren. Mit „Frühere Hinweise: aus“ leer.
+  function agLogList(s) {
+    const ag = s.ag;
+    const log = (ag.log || []).slice().reverse();
     const sym = { r: '<i class="ag-dot r"></i>', b: '<i class="ag-dot b"></i>', n: '<i class="ag-dot n"></i>', x: MINE };
-    return `<ul class="ag-log">${log.map((l, i) => `<li class="t${l.team}" data-k="lg${log.length - i}"><b>${l.word ? `${esc(l.word)} ${l.n}` : 'kein Hinweis'}</b>${l.picks.map((p) => `<span>${sym[AG_K[p.k]]} ${esc(p.w)}</span>`).join('')}</li>`).join('')}</ul>`;
+    return `<ul class="ag-log">${log.map((l, i) => {
+      const live = i === 0 && s.phase === 'PLAYING' && ag.step === 'guess';
+      const hits = l.picks.filter((p) => p.k === l.team).length;
+      return `<li class="t${l.team}${live ? ' live' : ''}" data-k="lg${log.length - i}-${l.picks.length}"><b>${l.word ? `${esc(l.word)} ${l.n}` : 'kein Hinweis'}</b>${l.word ? `<small>${live ? 'läuft · ' : ''}${hits} von ${l.n}</small>` : ''}${l.picks.map((p) => `<span>${sym[AG_K[p.k]]} ${esc(p.w)}</span>`).join('')}</li>`;
+    }).join('')}</ul>`;
+  }
+  const agHistOn = (s) => s.settings.history !== 'off' && (s.ag.log || []).length > 0;
+  function agLog(s) {
+    if (!agHistOn(s)) return '';
+    return `<aside class="ag-side"><h3>Hinweise dieser Partie</h3>${agLogList(s)}</aside>`;
+  }
+  function agHistPhone(s) {
+    if (!agHistOn(s)) return '';
+    const n = s.ag.log.filter((l) => l.word).length;
+    return `<details class="ag-hist" ${G.agHist ? 'open' : ''} data-k="hist${s.ag.match}"><summary>Frühere Hinweise <span>${n}</span></summary>${agLogList(s)}</details>`;
   }
   function agHost(s) {
     if (s.phase === 'END') return teamFinal(s) + agBoard(s, false);
     const ag = s.ag;
     return `<div class="ag-host">${s.settings.rounds > 1 ? teamScore(s) : ''}
       <div class="ag-left">${[0, 1].map((t) => `<span class="t${t} ${s.phase === 'PLAYING' && ag.turn === t ? 'on' : ''}" data-k="al${t}">Team ${TEAM[t]}: <b>${ag.left[t]}</b></span>`).join('')}</div>
-      ${agStatus(s)}${s.phase === 'PLAYING' && s.endsAt ? timerBar() : ''}${agBoard(s, false)}${agLog(s)}</div>`;
+      ${agStatus(s)}${s.phase === 'PLAYING' && s.endsAt ? timerBar() : ''}<div class="ag-main ${agHistOn(s) ? 'mit-log' : ''}">${agBoard(s, false)}${agLog(s)}</div></div>`;
   }
   function agPhone(s) {
     if (s.phase === 'END') return teamEnd(s) + agBoard(s, true);
@@ -943,6 +960,7 @@
     const ownClue = s.phase === 'PLAYING' && ag.iSpy && ag.step === 'clue' && ag.turn === my;
     return `<div class="ag-phone">${ownClue ? '' : agStatus(s)}${s.phase === 'PLAYING' && s.endsAt ? timerBar() : ''}${top}${agBoard(s, true)}
       ${canPass ? '<button type="button" class="ghost" data-pass>Zug beenden</button>' : ''}
+      ${agHistPhone(s)}
       <div class="ag-left small">${[0, 1].map((t) => `<span class="t${t}" data-k="al${t}">Team ${TEAM[t]}: <b>${ag.left[t]}</b></span>`).join('')}</div>
       ${s.phase === 'BOARD' && s.me.host ? '<button type="button" data-host="next">Nächste Partie</button>' : s.phase === 'BOARD' ? '<p class="muted small center">Gleich geht es mit der nächsten Partie weiter.</p>' : ''}</div>`;
   }

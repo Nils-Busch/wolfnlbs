@@ -12,6 +12,7 @@ import { handleTischtennisApi } from "./tischtennis/router.js";
 import { handleKontoApi } from "./konto/auth.js";
 import { handleQuiz, QuizRoom } from "./quiz/router.js";
 import { checkRateLimit } from "./ratelimit.js";
+import { handleFeedbackApi } from "./feedback.js";
 import { guard, handleZugangApi, redeemInvite, enterTournamentLink } from "./zugang/gate.js";
 
 export { GameRoom, DuelRoom, Leaderboard, Wordle, QuizRoom, PartyRoom };
@@ -28,6 +29,9 @@ async function route(request, env, path, guest) {
   }
   if (path.startsWith("/api/konto")) {
     return handleKontoApi(request, env, path.slice("/api/konto".length) || "/");
+  }
+  if (path === "/api/feedback" || path.startsWith("/api/feedback/")) {
+    return handleFeedbackApi(request, env, path.slice("/api/feedback".length) || "/");
   }
   if (path.startsWith("/api/quiz")) {
     return handleQuiz(request, env, path.slice("/api/quiz".length) || "/");

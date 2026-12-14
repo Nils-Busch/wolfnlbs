@@ -126,6 +126,22 @@ try {
   (await send("/api/konto/auth/password", admin, { method: "POST", body: JSON.stringify({ current: ADMIN_PW, next: "12345678" }) })).status === 400 ? ok("Standardpasswort beim Ändern abgelehnt") : bad("Standardpasswort beim Ändern angenommen");
   (await (await send("/api/konto/auth/me", admin)).json()).user?.weak_pw === false ? ok("starkes Admin-Passwort ohne Warnung") : bad("Warnung trotz starkem Passwort");
 
+  // Feedback: alle im Vereinsheim dürfen schreiben, lesen nur der Admin
+  const fbGast = jar();
+  await send("/api/zugang/code", fbGast, { method: "POST", body: JSON.stringify({ code: "neuer code" }) });
+  (await send("/api/feedback", null, { method: "POST", body: JSON.stringify({ kind: "idee", text: "von draußen" }) })).status === 401 ? ok("Feedback von draußen abgewiesen") : bad("Feedback ohne Zugang angenommen");
+  (await send("/api/feedback", fbGast, { method: "POST", body: JSON.stringify({ kind: "idee", text: "Mehr Kniffel-Varianten bitte", page: "/spiele/" }) })).status === 201 ? ok("Feedback mit Zugangscode geschickt") : bad("Feedback schicken");
+  (await send("/api/feedback", fbGast)).status === 401 ? ok("Feedback-Liste ohne Konto gesperrt") : bad("Feedback-Liste offen");
+  const fbl = await (await send("/api/feedback", admin)).json();
+  const fbi = fbl.items?.find((i) => i.text === "Mehr Kniffel-Varianten bitte");
+  fbi && fbi.status === "neu" && fbi.page === "/spiele/" ? ok("Admin sieht das Feedback") : bad("Feedback fehlt beim Admin");
+  (await send(`/api/feedback/${fbi.id}`, admin, { method: "PATCH", body: JSON.stringify({ status: "erledigt" }) })).ok && (await send(`/api/feedback/${fbi.id}`, admin, { method: "DELETE", body: "{}" })).ok ? ok("Feedback abgehakt und gelöscht") : bad("Feedback abhaken/löschen");
+
+  // Konten-Übersicht nur für den Admin
+  const ov = await (await send("/api/konto/overview", admin)).json();
+  ov.accounts?.some((a) => a.username === "admin" && a.last_login && a.devices >= 1) ? ok("Konten-Übersicht mit letzter Anmeldung") : bad("Konten-Übersicht");
+  (await send("/api/konto/overview", fbGast)).status === 401 ? ok("Übersicht ohne Konto gesperrt") : bad("Übersicht offen");
+
   // Wortleiter: Weg wird auf dem Server nachgerechnet
   const L = await import("../client-assets/raetsel/js/wortleiter-core.js");
   const heute = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date());

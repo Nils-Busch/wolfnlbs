@@ -735,7 +735,9 @@ export class PartyRoom extends DurableObject {
           words = [...new Set(settings.words.split(/[\n,;]+/).map((w) => w.replace(/\s+/g, " ").trim().slice(0, 20)).filter((w) => w.length >= 2))].slice(0, 300);
         }
         const mode = ["mix", "only", "off"].includes(settings?.wordMode) ? settings.wordMode : s.settings.wordMode || "mix";
-        s.settings = { rounds: [1, 2, 3].includes(rounds) ? rounds : 1, seconds: [0, 60, 90, 120, 180].includes(seconds) ? seconds : 0, words, wordMode: mode };
+        // history: frühere Hinweise der Partie für alle sichtbar ("on") oder nur der aktuelle ("off")
+        const history = ["on", "off"].includes(settings?.history) ? settings.history : s.settings.history || "on";
+        s.settings = { rounds: [1, 2, 3].includes(rounds) ? rounds : 1, seconds: [0, 60, 90, 120, 180].includes(seconds) ? seconds : 0, words, wordMode: mode, history };
       } else if (s.game === "explain") {
         const cards = typeof settings?.cards === "string" ? parseCards(settings.cards) : s.settings.cards || [];
         const mode = ["mix", "only", "off"].includes(settings?.cardMode) ? settings.cardMode : s.settings.cardMode || "mix";

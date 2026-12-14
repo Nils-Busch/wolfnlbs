@@ -1,0 +1,31 @@
+/* Feedback: ein Zettel am Schwarzen Brett des Vereinsheims */
+.fb { max-width: 640px; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
+.fb-zettel, .fb-danke {
+  position: relative; background: var(--vh-surface); border: 1px solid var(--vh-line); border-radius: 6px;
+  padding: 2rem 1.6rem 1.6rem; box-shadow: var(--vh-shadow); transform: rotate(-.4deg);
+}
+/* Reißzwecke */
+.fb-zettel::before, .fb-danke::before {
+  content: ""; position: absolute; top: -9px; left: 50%; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ff8a80, var(--vh-red) 55%, var(--vh-red-deep));
+  box-shadow: 0 2px 3px rgba(0, 0, 0, .3);
+}
+.fb-zettel h1, .fb-danke h1 { margin: 0 0 .3rem; }
+.fb-intro { margin: 0 0 1.2rem; color: var(--vh-ink-soft); }
+.fb-arten { border: 0; padding: 0; margin: 0 0 1rem; display: flex; flex-wrap: wrap; gap: .5rem; }
+.fb-arten legend { font-weight: 700; margin-bottom: .45rem; padding: 0; }
+.fb-arten input { position: absolute; opacity: 0; pointer-events: none; }
+.fb-arten span {
+  display: inline-block; padding: .45rem 1rem; border-radius: 999px; border: 1px solid var(--vh-line-strong);
+  font-weight: 600; cursor: pointer; transition: background .15s, color .15s, transform .15s;
+}
+.fb-arten input:checked + span { background: var(--vh-ink); color: var(--vh-surface); border-color: var(--vh-ink); transform: translateY(-1px); }
+.fb-arten input:focus-visible + span { outline: 3px solid var(--vh-club); outline-offset: 2px; }
+.fb textarea { width: 100%; box-sizing: border-box; font: inherit; resize: vertical; min-height: 8rem; }
+.fb-zaehler { display: block; text-align: right; font-size: .8rem; color: var(--vh-ink-soft); font-weight: 500; }
+.fb-fehler { color: var(--vh-red-deep); min-height: 1.2em; margin: .2rem 0 .6rem; font-weight: 600; }
+.fb-danke { text-align: center; animation: fb-rein .4s both; }
+@keyframes fb-rein { from { opacity: 0; transform: translateY(8px) rotate(-.4deg); } }
+.fb-danke .vh-row { justify-content: center; }
+.fb-klein { font-size: .82rem; color: var(--vh-ink-soft); margin-top: 1.4rem; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .fb-zettel, .fb-danke { transform: none; animation: none; } }

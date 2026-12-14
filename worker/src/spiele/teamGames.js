@@ -257,7 +257,7 @@ export const teamMethods = {
     ag.step = "guess";
     ag.marks = {};
     ag.log.push({ team: ag.turn, word: ag.clue.word, n: ag.clue.n, picks: [] });
-    if (ag.log.length > 30) ag.log.shift();
+    if (ag.log.length > 40) ag.log.shift();
     this.agTimer();
   },
   agGuesser(pid) {
@@ -385,7 +385,9 @@ export const teamMethods = {
         marks: (ag.marks[i] || []).map(name).filter(Boolean),
         mine: !!pid && (ag.marks[i] || []).includes(pid),
       })),
-      log: ag.log.slice(-8),
+      // Verlauf der Partie: alle Hinweise mit den aufgedeckten Karten. Mit
+      // „Frühere Hinweise: aus“ nur der laufende Zug, ältere muss man sich merken.
+      log: s.settings.history === "off" ? ag.log.slice(-1) : ag.log.slice(),
     };
   },
 

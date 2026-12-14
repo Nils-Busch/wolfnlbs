@@ -8,7 +8,7 @@ const can = (p) => S.perms.includes(p);
 
 async function api(path, opts = {}) {
   const hasBody = opts.body !== undefined || (opts.method && opts.method !== 'GET');
-  const res = await fetch((path.startsWith('/zugang/') ? '/api' : '/api/konto') + path, {
+  const res = await fetch((/^\/(zugang|feedback)(\/|$)/.test(path) ? '/api' : '/api/konto') + path, {
     method: opts.method || 'GET',
     headers: hasBody ? { 'Content-Type': 'application/json' } : {},
     body: opts.body !== undefined ? JSON.stringify(opts.body) : hasBody ? '{}' : undefined,
@@ -97,8 +97,10 @@ function loggedOutView() {
 function shell(content) {
   const tabs = [['account', 'Mein Konto'], ['look', 'Aussehen']];
   if (can('users.manage')) tabs.push(['users', `Konten & Rechte${S.pendingCount ? ` (${S.pendingCount} neu)` : ''}`]);
+  if (can('users.manage')) tabs.push(['overview', 'Übersicht']);
   if (can('users.manage')) tabs.push(['access', 'Zugang']);
   else if (can('invites.create')) tabs.push(['guests', 'Gastlinks']);
+  if (can('users.manage')) tabs.push(['feedback', `Feedback${S.feedbackNew ? ` (${S.feedbackNew} neu)` : ''}`]);
   app.innerHTML = `
     <div class="konto-head">
       <div class="konto-hello"><span class="avatar" aria-hidden="true">${esc((S.me.display_name || '?').trim().charAt(0).toUpperCase())}</span><h1 class="vh-h1">Hallo, ${esc(S.me.display_name)}!</h1></div>
@@ -340,6 +342,109 @@ async function guestsView() {
     </section>`);
 }
 
+/* ---------- Übersicht aller Konten (Admin) ---------- */
+const relTime = (ms, now = Date.now()) => {
+  if (!ms) return 'nie';
+  const min = Math.round((now - ms) / 60000);
+  if (min < 15) return 'gerade eben';
+  if (min < 60) return `vor ${min} Min.`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `vor ${h} Std.`;
+  const d = Math.round(h / 24);
+  if (d < 31) return d === 1 ? 'gestern' : `vor ${d} Tagen`;
+  return new Date(ms).toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' });
+};
+const GAME_NAMES = { wordle: 'Wordle', staedte: 'Städteraten', nono: 'Nonogramm', conn: 'Connections', jig: 'Puzzle', sudoku: 'Sudoku', leiter: 'Wortleiter' };
+const OV_SORT = {
+  aktiv: ['Zuletzt aktiv', (a, b) => (b.last_seen || 0) - (a.last_seen || 0)],
+  name: ['Name', (a, b) => a.display_name.localeCompare(b.display_name, 'de')],
+  punkte: ['Rätselpunkte', (a, b) => b.daily.points - a.daily.points],
+  neu: ['Neueste Konten', (a, b) => b.created_at - a.created_at],
+};
+
+async function overviewView() {
+  const r = await api('/overview');
+  const now = r.now;
+  const list = r.accounts.slice().sort(OV_SORT[S.ovSort || 'aktiv'][1]);
+  const week = r.accounts.filter((u) => u.last_seen && now - u.last_seen < 7 * 86400000).length;
+  const pending = r.accounts.filter((u) => u.pending).length;
+  const weak = r.accounts.filter((u) => u.weak_pw).length;
+  const label = (k) => (S.info.find((p) => p.key === k) || { label: k }).label;
+  const status = (u) => (u.pending ? '<span class="ov-pill wait">wartet</span>' : !u.active ? '<span class="ov-pill off">gesperrt</span>' : '');
+  shell(`
+    <div class="ov-zahlen">
+      <div><b>${r.accounts.length}</b><span>Konten</span></div>
+      <div><b>${week}</b><span>in den letzten 7 Tagen aktiv</span></div>
+      <div class="${pending ? 'achtung' : ''}"><b>${pending}</b><span>warten auf Freischaltung</span></div>
+      <div class="${weak ? 'achtung' : ''}"><b>${weak}</b><span>mit Standardpasswort</span></div>
+    </div>
+    <div class="ov-kopf">
+      <h2>Alle Konten</h2>
+      <label class="ov-sort">Sortieren <select data-ov-sort>${Object.entries(OV_SORT).map(([k, [l]]) => `<option value="${k}" ${(S.ovSort || 'aktiv') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    </div>
+    <div class="ov-liste" role="list">
+      <div class="ov-zeile ov-titel" aria-hidden="true"><span>Konto</span><span>Zuletzt aktiv</span><span>Geräte</span><span>Rechte</span><span>Tagesrätsel</span><span>Quizze</span><span>Gastlinks</span></div>
+      ${list.map((u) => `
+      <details class="ov-konto${u.pending ? ' wartet' : ''}${!u.active && !u.pending ? ' aus' : ''}" role="listitem">
+        <summary class="ov-zeile">
+          <span class="ov-name"><b>${esc(u.display_name)}</b> <small>@${esc(u.username)}</small> ${status(u)}${u.weak_pw ? ' <span class="ov-pill warn" title="Meldet sich mit einem Standardpasswort an">Passwort!</span>' : ''}</span>
+          <span data-l="Zuletzt aktiv">${relTime(u.last_seen, now)}</span>
+          <span data-l="Geräte">${u.devices}</span>
+          <span data-l="Rechte">${u.permissions.length}</span>
+          <span data-l="Tagesrätsel">${u.daily.days ? `${u.daily.days} Tage, ${u.daily.points} P.` : '–'}</span>
+          <span data-l="Quizze">${u.quizzes.n || '–'}</span>
+          <span data-l="Gastlinks">${u.guestLinks.n ? `${u.guestLinks.active} von ${u.guestLinks.n}` : '–'}</span>
+        </summary>
+        <div class="ov-details">
+          <dl>
+            <dt>Konto erstellt</dt><dd>${fmtDate(u.created_at)}</dd>
+            ${u.via ? `<dt>Kam über</dt><dd>${esc(u.via)}</dd>` : ''}
+            <dt>Letzte Anmeldung</dt><dd>${u.last_login ? fmtDate(u.last_login) : 'noch nie (oder vor Update 20)'}</dd>
+            <dt>Zuletzt aktiv</dt><dd>${u.last_seen ? fmtDate(u.last_seen) : 'unbekannt'}</dd>
+            <dt>Angemeldete Geräte</dt><dd>${u.devices}</dd>
+            <dt>Tagesrätsel</dt><dd>${u.daily.days ? `${u.daily.days} Tage, ${u.daily.points} Punkte, zuletzt ${esc(u.daily.last)}<br><small>${Object.entries(u.daily.games).map(([g, n]) => `${GAME_NAMES[g] || esc(g)} ${n}×`).join(', ')}</small>` : 'noch nicht gespielt'}</dd>
+            <dt>Quizze</dt><dd>${u.quizzes.n ? `${u.quizzes.n} erstellt, ${u.quizzes.shared} geteilt` : 'keine'}</dd>
+            <dt>Gastlinks</dt><dd>${u.guestLinks.n ? `${u.guestLinks.n} erstellt, ${u.guestLinks.active} gültig, ${u.guestLinks.uses}× geöffnet` : 'keine'}</dd>
+            ${u.invites.n ? `<dt>Einladungen</dt><dd>${u.invites.n} erstellt, ${u.invites.active} gültig, ${u.invites.uses}× geöffnet</dd>` : ''}
+            <dt>Feedback</dt><dd>${u.feedback ? `${u.feedback} Rückmeldung${u.feedback === 1 ? '' : 'en'}` : 'keins'}</dd>
+            <dt>Rechte</dt><dd>${u.permissions.length ? u.permissions.map((p) => `<span class="ov-recht">${esc(label(p))}</span>`).join('') : 'keine besonderen'}</dd>
+          </dl>
+          <p class="vh-hint">Rechte ändern, sperren oder löschen: <button class="vh-link" data-tab="users">Konten &amp; Rechte</button></p>
+        </div>
+      </details>`).join('')}
+    </div>`);
+}
+
+/* ---------- Feedback (Admin) ---------- */
+const FB_FILTER = [['neu', 'Neu'], ['gelesen', 'Gelesen'], ['erledigt', 'Erledigt'], ['alle', 'Alle']];
+async function feedbackView() {
+  const r = await api('/feedback/');
+  const filter = S.fbFilter || 'neu';
+  const count = (k) => (k === 'alle' ? r.items.length : r.items.filter((i) => i.status === k).length);
+  const items = r.items.filter((i) => filter === 'alle' || i.status === filter);
+  S.feedbackNew = count('neu');
+  syncHeader();
+  shell(`
+    <div class="fb-filter" role="group" aria-label="Filter">${FB_FILTER.map(([k, l]) => `<button class="vh-chip${filter === k ? ' on' : ''}" data-fb-filter="${k}" aria-pressed="${filter === k}">${l} <span>${count(k)}</span></button>`).join('')}</div>
+    ${items.length ? `<div class="fb-liste">${items.map((i) => `
+      <article class="vh-card fb-item ${esc(i.status)}">
+        <header>
+          <span class="fb-art ${esc(i.kind)}">${esc(r.kinds[i.kind] || i.kind)}</span>
+          <span class="fb-wer">${i.name ? esc(i.name) : 'ohne Namen'}${i.username ? ` <small>@${esc(i.username)}</small>` : i.user_id ? '' : ' <small>(ohne Konto)</small>'}</span>
+          <time datetime="${new Date(i.created_at).toISOString()}">${fmtDate(i.created_at)}</time>
+        </header>
+        <p class="fb-text">${esc(i.text)}</p>
+        ${i.page ? `<p class="vh-hint">Geschickt von <a href="${esc(i.page)}">${esc(i.page)}</a></p>` : ''}
+        <div class="vh-row">
+          ${i.status !== 'gelesen' ? `<button class="vh-btn vh-btn-small" data-action="fb-status" data-status="gelesen" data-id="${i.id}">Gelesen</button>` : ''}
+          ${i.status !== 'erledigt' ? `<button class="vh-btn vh-btn-small vh-btn-accent" data-action="fb-status" data-status="erledigt" data-id="${i.id}">Erledigt</button>` : `<button class="vh-btn vh-btn-small" data-action="fb-status" data-status="neu" data-id="${i.id}">Wieder öffnen</button>`}
+          <button class="vh-btn vh-btn-small vh-btn-danger" data-action="fb-del" data-id="${i.id}">Löschen</button>
+        </div>
+      </article>`).join('')}</div>`
+      : `<section class="vh-card"><p class="vh-hint">${filter === 'neu' ? 'Keine neuen Rückmeldungen. Der Link „Feedback geben“ steht unten auf jeder Seite.' : 'Hier ist gerade nichts.'}</p></section>`}
+    <p class="vh-hint fb-fuss">Nur du siehst diese Seite. Erledigtes wird nach 180 Tagen gelöscht.</p>`);
+}
+
 async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
@@ -356,12 +461,13 @@ async function loadMe() {
   S.perms = me.user?.permissions || [];
   S.info = me.permissionInfo || [];
   S.pendingCount = me.pendingCount || 0;
+  S.feedbackNew = me.feedbackNew || 0;
   if (me.user && window.VHLook) window.VHLook.sync(me.user.prefs && me.user.prefs.look);
 }
 
 /* Name oben in der Kopfzeile nach An- und Abmelden gleich mitziehen */
 function syncHeader() {
-  const v = S.me ? { name: S.me.display_name, pending: S.pendingCount || 0 } : null;
+  const v = S.me ? { name: S.me.display_name, pending: S.pendingCount || 0, fb: S.feedbackNew || 0 } : null;
   const a = document.querySelector('.vh-header .vh-account');
   if (!window.VHHead) return;
   window.VHHead.cache(v);
@@ -376,11 +482,13 @@ async function render() {
     if (S.tab === 'guests' && can('users.manage')) S.tab = 'access';
     if (
       !S.tab ||
-      (['users', 'access'].includes(S.tab) && !can('users.manage')) ||
+      (['users', 'access', 'overview', 'feedback'].includes(S.tab) && !can('users.manage')) ||
       (S.tab === 'guests' && !can('invites.create')) ||
-      !['account', 'users', 'access', 'guests', 'look'].includes(S.tab)
+      !['account', 'users', 'access', 'guests', 'look', 'overview', 'feedback'].includes(S.tab)
     ) S.tab = 'account';
     if (S.tab === 'users') await usersView();
+    else if (S.tab === 'overview') await overviewView();
+    else if (S.tab === 'feedback') await feedbackView();
     else if (S.tab === 'access') await accessView();
     else if (S.tab === 'guests') await guestsView();
     else if (S.tab === 'look') lookView();
@@ -499,10 +607,14 @@ app.addEventListener('click', (e) => {
     history.replaceState(null, '', location.pathname + location.search + (S.tab === 'account' || S.tab === 'login' ? '' : '#' + S.tab));
     return render();
   }
+  const ff = e.target.closest('[data-fb-filter]');
+  if (ff) { S.fbFilter = ff.dataset.fbFilter; return render(); }
   const el = e.target.closest('[data-action]');
   if (!el) return;
   const id = el.dataset.id;
   const a = el.dataset.action;
+  if (a === 'fb-status') return run(() => api(`/feedback/${id}`, { method: 'PATCH', body: { status: el.dataset.status } }));
+  if (a === 'fb-del' && confirm('Diese Rückmeldung löschen?')) return run(() => api(`/feedback/${id}`, { method: 'DELETE' }), 'Gelöscht.');
   if (a === 'logout-all') {
     if (!confirm('Auf allen Geräten abmelden – auch auf diesem? Danach musst du dich überall neu anmelden.')) return;
     run(async () => { await api('/auth/logout-all', { method: 'POST' }); S.me = undefined; S.tab = 'login'; if (window.VHLook) window.VHLook.account = false; }, 'Überall abgemeldet.');
@@ -526,3 +638,9 @@ app.addEventListener('click', (e) => {
 
 S.tab = (location.hash || '').slice(1) || null;
 render();
+
+// Übersicht: Sortierung umschalten
+app.addEventListener('change', (e) => {
+  const sel = e.target.closest('[data-ov-sort]');
+  if (sel) { S.ovSort = sel.value; render(); }
+});

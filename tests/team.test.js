@@ -183,3 +183,28 @@ test("Teamspiele im Spieleabend: ganzes Team teilt den Platz", () => {
   const tie = teamPlacements([{ id: "a", name: "A", score: 1 }, { id: "c", name: "C", score: 1 }]);
   assert.deepEqual(tie.map((x) => x.place), [1, 1]);
 });
+
+test("Agentenrunde: Hinweis-Verlauf für alle, mit Einstellung abschaltbar", () => {
+  const r = room("agent", 4);
+  assert.equal(r.s.settings.history, "on");
+  r.agStart();
+  const ag = r.s.ag;
+  const clue = (w) => {
+    const t = ag.turn;
+    r.agClue(ag.spy[t], w, 1);
+    const g = r.tmMembers(t).find((id) => id !== ag.spy[t]);
+    const n = ag.key.findIndex((k, i) => k === "n" && !ag.open[i]);
+    r.agTap(g, n);
+    r.agTap(g, n); // neutrale Karte: Zug wechselt
+    return g;
+  };
+  const g = clue("Qwz");
+  clue("Vxy");
+  clue("Pqr");
+  const log = r.agView(g).log;
+  assert.equal(log.length, 3, "alle Hinweise der Partie, nicht nur die letzten");
+  assert.deepEqual(log.map((l) => l.word), ["Qwz", "Vxy", "Pqr"]);
+  assert.equal(log[0].picks.length, 1);
+  r.s.settings.history = "off";
+  assert.equal(r.agView(g).log.length, 1, "aus: nur der laufende Zug");
+});

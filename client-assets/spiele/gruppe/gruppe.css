@@ -544,6 +544,25 @@ button.kn-opt:disabled { opacity: .55; }
 .ag-log li.t1 { --c: var(--t1); }
 .ag-log li b { font-family: var(--display); text-transform: uppercase; letter-spacing: .03em; }
 .ag-log li span { color: var(--muted); }
+.ag-log li small { margin-left: auto; font-size: .78rem; color: var(--muted); font-weight: 700; }
+.ag-log li.live { background: color-mix(in srgb, var(--c) 14%, var(--panel)); }
+.ag-log li.live small { color: var(--text); }
+/* Großer Bildschirm: Verlauf als Spalte neben dem Spielfeld */
+.ag-main { display: grid; gap: .8rem; }
+.ag-side h3 { margin: 0 0 .45rem; font: 700 .95rem var(--display); color: var(--muted); }
+@media (min-width: 1000px) {
+  .ag-main.mit-log { grid-template-columns: minmax(0, 1fr) clamp(220px, 22vw, 320px); align-items: start; }
+  .ag-side { max-height: 70vh; overflow-y: auto; padding-right: .2rem; }
+}
+/* Handy: aufklappbare Liste unter dem Spielfeld, Zustand bleibt beim Aktualisieren */
+.ag-hist { border-radius: 14px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.ag-hist summary { cursor: pointer; padding: .65rem .9rem; font: 700 1rem var(--display); display: flex; align-items: center; gap: .5rem; list-style: none; }
+.ag-hist summary::-webkit-details-marker { display: none; }
+.ag-hist summary::before { content: ""; width: .5rem; height: .5rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .2s; }
+.ag-hist[open] summary::before { transform: rotate(45deg); }
+.ag-hist summary span { margin-left: auto; min-width: 1.6rem; text-align: center; padding: .05rem .45rem; border-radius: 999px; background: var(--panel2); font-size: .85rem; }
+.ag-hist .ag-log { padding: 0 .6rem .6rem; }
+.ag-hist .ag-log li { background: var(--panel2); }
 
 /* Erklärbär */
 .ex-host, .ex-phone { display: grid; gap: 1rem; }
