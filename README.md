@@ -423,8 +423,9 @@ bleiben in jedem Thema gleich, WoWölfe behält sein Nachtdorf.
 - **App installieren:** Die Seite hat ein Manifest und einen Service Worker. Auf dem Handy über
   „Zum Startbildschirm hinzufügen“, am Rechner über den Knopf „Als App installieren“ unten auf
   der Startseite. Besuchte Seiten der Spielegalerie funktionieren dann auch offline.
-- **Datenschutz** liegt unter `/datenschutz` und ist auch ohne Zugang erreichbar. Es ist eine
-  **Vorlage**: die gelb markierten Stellen in `client-assets/datenschutz.html` ausfüllen.
+- **Datenschutz** liegt unter `/datenschutz` und ist auch ohne Zugang erreichbar. Die Seite
+  beschreibt, was die Seite technisch tatsächlich speichert – bei neuen Funktionen, die Daten
+  speichern, `client-assets/datenschutz.html` mit anpassen und das „Stand“-Datum ändern.
 - **Missbrauchsschutz:** Pro IP-Adresse höchstens 30 neue Spielräume in 10 Minuten, 60 Tipps pro
   Minute, 10 Anmeldeversuche und 10 Zugangscode-Versuche in 5 Minuten (`worker/src/ratelimit.js`).
 

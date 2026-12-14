@@ -18,7 +18,6 @@
   .legal { max-width: 760px; margin: 0 auto; padding: 2rem 1.25rem 3rem; line-height: 1.6; }
   .legal h1 { margin: 0 0 1rem; }
   .legal h2 { margin: 2rem 0 .4rem; font-size: 1.15rem; }
-  .legal mark.todo { background: #fff3bf; color: #5c4400; padding: 0 .25em; border-radius: 4px; }
   .legal ul { padding-left: 1.2rem; }
 </style>
 </head>
@@ -37,44 +36,41 @@
 </header>
 <script id="vh-kopf-ende">VHHead()</script>
 <main class="legal">
-<!-- VORLAGE: beschreibt, was die Seite technisch tatsächlich tut. Gelb markierte Stellen ausfüllen. Keine Rechtsberatung. -->
 <h1 class="vh-h1">Datenschutz</h1>
-<p>Das Vereinsheim ist eine private Seite für Freunde und Familie und nur mit Zugangscode, persönlichem Einladungs- oder Gastlink oder Konto erreichbar. Kurz gesagt: Wir sammeln so wenig wie möglich. Es gibt keine Werbung, kein Tracking und keine Analyse-Dienste. Schriften, Bilder und QR-Codes kommen von unserem eigenen Server.</p>
+<p>Das Vereinsheim ist eine private Seite für Freunde und Familie. Rein kommt man nur mit Zugangscode, Einladungs- oder Gastlink oder Konto. Es gibt keine Werbung, kein Tracking und keine Analyse-Dienste. Schriften, Bilder und QR-Codes kommen vom eigenen Server.</p>
 
 <h2>Verantwortlich</h2>
-<p><mark class="todo">[Dein Name, Kontakt (z. B. E-Mail)]</mark></p>
+<p>Nils Busch, <a href="mailto:goldi261104@gmail.com">goldi261104@gmail.com</a></p>
 
-<h2>Hosting bei Cloudflare</h2>
-<p>Die Seite läuft bei Cloudflare, Inc. (101 Townsend St, San Francisco, CA 94107, USA). Beim Aufruf verarbeitet Cloudflare technisch notwendige Daten wie IP-Adresse, Zeitpunkt, aufgerufene Adresse und Browser-Kennung, um die Seite auszuliefern und vor Angriffen zu schützen. Rechtsgrundlage ist unser berechtigtes Interesse an einem sicheren Betrieb (Art. 6 Abs. 1 lit. f DSGVO). <mark class="todo">[Hinweis auf den Auftragsverarbeitungsvertrag mit Cloudflare und das EU-US Data Privacy Framework ergänzen]</mark></p>
-<p>Zum Schutz vor Missbrauch zählen wir kurzzeitig, wie oft eine IP-Adresse neue Spielräume eröffnet, sich anmeldet, den Zugangscode eingibt oder tippt. Diese Zähler liegen nur im Arbeitsspeicher und verfallen nach wenigen Minuten.</p>
+<h2>Hosting</h2>
+<p>Die Seite läuft bei Cloudflare, Inc. (101 Townsend St, San Francisco, CA 94107, USA). Beim Aufruf verarbeitet Cloudflare IP-Adresse, Zeitpunkt, aufgerufene Adresse und Browser-Kennung, um die Seite auszuliefern und vor Angriffen zu schützen (Art. 6 Abs. 1 lit. f DSGVO). Grundlage ist der Auftragsverarbeitungsvertrag von Cloudflare (Data Processing Addendum); Cloudflare ist nach dem EU-US Data Privacy Framework zertifiziert.</p>
+<p>Gegen Missbrauch zählen wir kurzzeitig, wie oft eine IP-Adresse sich anmeldet, den Zugangscode eingibt, Räume eröffnet, Feedback schickt oder tippt. Diese Zähler liegen nur im Arbeitsspeicher und verfallen nach wenigen Minuten.</p>
 
-<h2>Spielen ohne Konto</h2>
-<p>Zum Mitspielen bei WoWölfe, Quiz und Gruppenspielen genügt ein frei gewählter Name. Name, Spielstand und Spielzüge liegen nur im jeweiligen Spielraum und werden gelöscht, wenn der Raum eine Stunde lang leer ist (Quiz und Gruppenspiele spätestens nach 24 Stunden). Zeichnungen aus Montagsmaler bleiben ebenso lange im Raum gespeichert.</p>
-
-<h2>Zugang</h2>
-<p>Wer den Zugangscode eingibt, einen Einladungs- oder Gastlink öffnet oder sich anmeldet, bekommt ein technisch notwendiges Cookie („vh_zugang“). Es enthält nur die Art des Zugangs, bei Einladungslinks die Nummer der Einladung bzw. bei Konten die Konto-Nummer, und gilt höchstens 180 Tage, bei Links mit Ablauf nur bis zu deren Ende. Ohne dieses Cookie zeigt die Seite nur das Eingangstor. Zu Einladungs- und Gastlinks speichern wir, für wen sie gedacht sind, wer sie erstellt hat, wie oft und wann sie zuletzt benutzt wurden. Die Seite ist für Suchmaschinen gesperrt.</p>
-<p>Wer als Zuschauer über den QR-Code eines Turniers kommt (Gastlink), bekommt stattdessen ein technisch notwendiges Cookie „vh_gast“. Es enthält nur die Nummer des Turniers und die Kennung des Links, öffnet ausschließlich Spielplan, Liveansicht und Tippspiel dieses Turniers und läuft spätestens ab, wenn die Turnierleitung den Gastzugang beendet.</p>
-
-<h2>Speicher im Browser</h2>
-<p>Damit du nach dem Neuladen im Spiel bleibst, merkt sich dein Browser (localStorage) zum Beispiel deinen zuletzt benutzten Namen, eine Raum-Kennung, eine zufällige Geräte-Kennung für das Tippspiel und Einstellungen wie „Geräusche aus“ oder dein gewähltes Aussehen (Farbthema, Schrift, Schriftgröße, Animationen). Bist du angemeldet, merkt er sich auch deinen Anzeigenamen für die Kopfzeile. Diese Daten bleiben auf deinem Gerät; du kannst sie jederzeit in den Browser-Einstellungen löschen. Für installierte Nutzung („App“) speichert der Browser außerdem besuchte Seiten zwischen, damit sie offline funktionieren.</p>
-
-<h2>Konten</h2>
-<p>Wer ein Konto anlegt, speichert Benutzername, Anzeigename und ein verschlüsseltes Passwort (bcrypt, das Passwort selbst kennen wir nicht). Bei einer Konto-Anfrage vermerken wir außerdem, ob sie über den Zugangscode, eine Einladung oder einen Gastlink kam (mit Name des Links und wer ihn erstellt hat), damit die Freischaltung weiß, wer da anfragt. Nach dem Anmelden setzt die Seite ein technisch notwendiges Cookie („sid“) für die Sitzung. Mit Konto werden Ergebnisse der Tagesrätsel deinem Konto zugeordnet; wenn du ein Aussehen wählst, wird es ebenfalls am Konto gespeichert, damit es auf allen deinen Geräten gilt. Außerdem speichern wir den Zeitpunkt der letzten Anmeldung und der letzten Aktivität (auf zehn Minuten genau); beides sieht nur der Admin in der Kontenübersicht. Rechtsgrundlage ist die Nutzung des Kontos (Art. 6 Abs. 1 lit. b DSGVO). Zum Löschen eines Kontos genügt eine Nachricht an <mark class="todo">[kontakt@example.org]</mark>.</p>
-
-<h2>Feedback</h2>
-<p>Wer über „Feedback geben“ eine Nachricht schickt, speichert Art (Idee, Fehler, Lob, Sonstiges), den Text, die Seite, von der die Nachricht kam, und den Namen bzw. das Konto. Keine IP-Adresse. Lesen kann das nur der Admin. Erledigte Rückmeldungen werden nach 180 Tagen gelöscht, offene auf Wunsch sofort.</p>
-
-<h2>Bestenlisten, Turniere und Tippspiel</h2>
+<h2>Cookies und Speicher im Browser</h2>
 <ul>
-  <li><b>Bestenlisten und Tagesrätsel:</b> Der angegebene Name und die Punktzahl sind für alle mit Zugang sichtbar.</li>
-  <li><b>Turniere:</b> Namen, Vereine und Ergebnisse der Teilnehmenden sind für alle mit Zugang sichtbar, ebenso die daraus berechnete Vereinsrangliste. <mark class="todo">[Hinweis, wie Teilnehmende über die Veröffentlichung informiert werden bzw. eingewilligt haben]</mark></li>
-  <li><b>Tippspiel:</b> Gespeichert werden der angegebene Name, die Tipps und eine zufällige Geräte-Kennung (keine Rückschlüsse auf die Person). Name und Trefferzahl erscheinen in der Tipp-Tabelle.</li>
+  <li><b>„vh_zugang“</b>: Art des Zugangs (Code, Einladung oder Konto-Nummer), höchstens 180 Tage, bei Links mit Ablauf nur bis zu deren Ende.</li>
+  <li><b>„vh_gast“</b>: nur für Turnier-Zuschauer über QR-Code, öffnet Spielplan, Liveansicht und Tippspiel eines Turniers.</li>
+  <li><b>„sid“</b>: die Sitzung nach dem Anmelden.</li>
+  <li><b>localStorage</b>: z. B. zuletzt benutzter Name, Raum-Kennung, Spielstände, Aussehen, „Geräusche aus“ und bei Anmeldung dein Anzeigename. Bleibt auf deinem Gerät.</li>
 </ul>
+<p>Alle Cookies sind technisch notwendig. Die Seite ist für Suchmaschinen gesperrt.</p>
+
+<h2>Was gespeichert wird</h2>
+<ul>
+  <li><b>Spielen ohne Konto:</b> Ein frei gewählter Name und der Spielstand liegen nur im Spielraum und werden gelöscht, wenn der Raum eine Stunde leer ist (Quiz und Gruppenspiele spätestens nach 24 Stunden).</li>
+  <li><b>Konten:</b> Benutzername, Anzeigename, verschlüsseltes Passwort (bcrypt), Rechte, Aussehen, letzte Anmeldung und letzte Aktivität. Bei einer Konto-Anfrage auch, über welchen Code oder Link sie kam. Ergebnisse der Tagesrätsel werden dem Konto zugeordnet (Art. 6 Abs. 1 lit. b DSGVO).</li>
+  <li><b>Einladungen und Gastlinks:</b> für wen sie gedacht sind, wer sie erstellt hat, wie oft und wann sie benutzt wurden.</li>
+  <li><b>Feedback:</b> Art, Text, Herkunftsseite und Name bzw. Konto, keine IP-Adresse. Erledigtes wird nach 180 Tagen gelöscht.</li>
+  <li><b>Bestenlisten und Tagesrätsel:</b> Name und Punkte, sichtbar für alle mit Zugang.</li>
+  <li><b>Turniere:</b> Namen, Vereine und Ergebnisse, sichtbar für alle mit Zugang. Wer nicht unter dem eigenen Namen erscheinen möchte, kann einen Spitznamen nutzen oder sich melden; dann ändern oder löschen wir den Eintrag.</li>
+  <li><b>Tippspiel:</b> Name, Tipps und eine zufällige Geräte-Kennung.</li>
+</ul>
+<p>Konten, Feedback und Einladungen sieht im Detail nur der Admin.</p>
 
 <h2>Deine Rechte</h2>
-<p>Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch (Art. 15–21 DSGVO). Wende dich dafür an <mark class="todo">[kontakt@example.org]</mark>. Außerdem kannst du dich bei einer Datenschutz-Aufsichtsbehörde beschweren, zum Beispiel <mark class="todo">[zuständige Landesbehörde]</mark>.</p>
+<p>Du kannst Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragung verlangen und widersprechen (Art. 15–21 DSGVO). Eine E-Mail an <a href="mailto:goldi261104@gmail.com">goldi261104@gmail.com</a> genügt, auch zum Löschen eines Kontos. Außerdem kannst du dich bei der Datenschutz-Aufsichtsbehörde deines Bundeslands beschweren.</p>
 
-<p class="vh-muted">Stand: <mark class="todo">[Datum]</mark></p>
+<p class="vh-muted">Stand: 14. Dezember 2026</p>
 </main>
 <script src="/shared/account-link.js"></script>
 </body>
