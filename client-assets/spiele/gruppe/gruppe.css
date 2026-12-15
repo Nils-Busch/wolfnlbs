@@ -707,3 +707,8 @@ button.kn-opt:disabled { opacity: .55; }
 .kn-rank small { display: inline; }
 .gp-seat-list button small { margin-left: auto; font-size: .75rem; font-weight: 600; }
 .gp-seat-list button:disabled { opacity: .55; }
+/* Benachrichtigen, wenn man dran ist */
+.kn-push { margin: 1rem auto 0; max-width: 440px; display: flex; align-items: center; gap: .7rem; justify-content: center; flex-wrap: wrap; text-align: center; font-size: .92rem; }
+.kn-push p { margin: 0; }
+.kn-push.on { color: var(--muted); }
+.kn-push.on::before { content: ""; display: inline-block; width: .55rem; height: .55rem; border-radius: 50%; background: var(--green); margin-right: .45rem; vertical-align: 1px; }

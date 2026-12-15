@@ -142,6 +142,23 @@ try {
   ov.accounts?.some((a) => a.username === "admin" && a.last_login && a.devices >= 1) ? ok("Konten-Übersicht mit letzter Anmeldung") : bad("Konten-Übersicht");
   (await send("/api/konto/overview", fbGast)).status === 401 ? ok("Übersicht ohne Konto gesperrt") : bad("Übersicht offen");
 
+  // Push: Schlüssel, Gerät an- und abmelden, Themen nur für Admins, nur echte Push-Dienste
+  const pk = await (await send("/api/push/key", admin)).json();
+  pk.publicKey && pk.publicKey.length === 87 ? ok("Push-Schlüssel erzeugt") : bad("Push-Schlüssel");
+  const pk2 = await (await send("/api/push/key", admin)).json();
+  pk2.publicKey === pk.publicKey ? ok("Push-Schlüssel bleibt gleich") : bad("Push-Schlüssel wechselt");
+  const ua = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+  const b64u = (b) => Buffer.from(b).toString("base64url");
+  const keys = { p256dh: b64u(await crypto.subtle.exportKey("raw", ua.publicKey)), auth: b64u(crypto.getRandomValues(new Uint8Array(16))) };
+  (await send("/api/push/subscribe", admin, { method: "POST", body: JSON.stringify({ subscription: { endpoint: "https://evil.example/x", keys } }) })).status === 400 ? ok("fremde Push-Adresse abgelehnt") : bad("fremde Push-Adresse angenommen");
+  const ps = await (await send("/api/push/subscribe", admin, { method: "POST", body: JSON.stringify({ subscription: { endpoint: "https://fcm.googleapis.com/fcm/send/rauchtest", keys }, topics: ["konto", "feedback", "quatsch"] }) })).json();
+  /^[a-f0-9]{32}$/.test(ps.id || "") && ps.topics.join() === "konto,feedback" ? ok("Admin-Gerät mit Themen angemeldet") : bad(`Push anmelden: ${JSON.stringify(ps)}`);
+  const pg = await (await send("/api/push/subscribe", fbGast, { method: "POST", body: JSON.stringify({ subscription: { endpoint: "https://fcm.googleapis.com/fcm/send/gast", keys }, topics: ["konto"] }) })).json();
+  pg.id && pg.topics.length === 0 ? ok("Gast bekommt keine Admin-Themen") : bad("Gast mit Admin-Thema");
+  (await (await send(`/api/push/status?id=${ps.id}`, admin)).json()).exists ? ok("Push-Status abrufbar") : bad("Push-Status");
+  for (const id of [ps.id, pg.id]) await send("/api/push/unsubscribe", admin, { method: "POST", body: JSON.stringify({ id }) });
+  !(await (await send(`/api/push/status?id=${ps.id}`, admin)).json()).exists ? ok("Push-Gerät abgemeldet") : bad("Push abmelden");
+
   // Wortleiter: Weg wird auf dem Server nachgerechnet
   const L = await import("../client-assets/raetsel/js/wortleiter-core.js");
   const heute = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date());

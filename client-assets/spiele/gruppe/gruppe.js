@@ -231,7 +231,7 @@
     const code = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
     if (!/^K[A-Z0-9]{5}$/.test(code)) return renderStart('Der Code hat 6 Zeichen und beginnt mit K.');
     try {
-      const r = await fetch('/api/spiele/party/resume', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
+      const r = await fetch('/api/spiele/party/resume', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, pushId: window.VHPush ? VHPush.id() : null }) });
       const d = await r.json();
       if (!r.ok || !d.ok) {
         if (r.status === 404) PAUSEN.drop(code);
@@ -630,6 +630,15 @@
     const ab = app.querySelector('[data-addbot]');
     if (ab) ab.onclick = () => act('addBot');
     app.querySelectorAll('[data-dl]').forEach((b) => (b.onclick = () => galleryDownload(b.dataset.dl)));
+    app.querySelectorAll('[data-push-on]').forEach((b) => (b.onclick = async () => {
+      b.disabled = true;
+      try {
+        const id = await VHPush.enable();
+        await act('push', { pushId: id });
+        toast('Benachrichtigungen sind an.');
+      } catch (e) { toast(e.message); }
+      if (G.s) (G.mode === 'host' ? renderHost() : renderPlayer(G.s));
+    }));
     app.querySelectorAll('[data-copy-link]').forEach((b) => (b.onclick = async (e) => {
       e.preventDefault();
       try { await navigator.clipboard.writeText(b.dataset.copyLink); toast('Link kopiert.'); } catch { prompt('Link zum Fortsetzen:', b.dataset.copyLink); }
@@ -694,6 +703,17 @@
       <div class="kn-sheet-wrap">${knSheetTable(s)}</div></div>`;
   }
 
+  // Kniffel über mehrere Tage: Nachricht, wenn man dran ist oder es weitergeht
+  function knPushHint(s, what) {
+    if (!window.VHPush || G.mode !== 'player' || !s.kn?.order.includes(s.me?.id)) return '';
+    const st = VHPush.state();
+    if (st === 'on') return `<p class="kn-push on">Du bekommst eine Nachricht, ${what}.</p>`;
+    if (st === 'unsupported') return '';
+    if (st === 'ios-install') return '<p class="kn-push muted small">Tipp: Zum Home-Bildschirm hinzufügen, dann kann dich das iPhone benachrichtigen, wenn du dran bist.</p>';
+    if (st === 'denied') return '<p class="kn-push muted small">Benachrichtigungen sind in diesem Browser blockiert.</p>';
+    return `<div class="kn-push"><p>Handy weglegen und benachrichtigt werden, ${what}?</p><button type="button" class="ghost small" data-push-on>Benachrichtigen</button></div>`;
+  }
+
   // Pausiert: Code groß, damit ihn alle abfotografieren oder sich merken können
   function knPausedHtml(s, host) {
     const code = s.pausedCode || '';
@@ -704,6 +724,7 @@
       <p class="muted">Später weiter: <b>Gruppenspiele → Spiel fortsetzen</b> und diesen Code eingeben. Auf diesem Gerät steht das Spiel schon in der Liste.</p>
       <p class="muted small">Der Code hält 30 Tage. <a href="${esc(link)}" data-copy-link="${esc(link)}">Link kopieren</a></p>
       ${host ? '' : '<p class="muted small">Die Spielleitung kann auch gleich weiterspielen.</p>'}
+      ${knPushHint(s, 'wenn es weitergeht und wenn du dran bist')}
       ${host && G.mode === 'player' ? '<button data-host="unpause">Doch weiterspielen</button>' : ''}
     </div>`;
   }
@@ -716,6 +737,7 @@
       <p class="big">${back} von ${seats.length} wieder da</p>
       <ul class="kn-seats">${seats.map((p) => `<li data-k="ks${p.id}-${p.away ? 0 : 1}" class="${p.away ? 'away' : 'da'}">${av(p)}<b>${esc(p.name)}</b><span>${p.away ? 'fehlt noch' : 'ist da'}</span><em>${s.kn.totals[p.id]?.total ?? 0} Pkt</em></li>`).join('')}</ul>
       <p class="muted small">Wer fehlt, wird übersprungen und kann später jederzeit wieder einsteigen: Gruppenspiele → Spiel fortsetzen.</p>
+      ${knPushHint(s, 'wenn du dran bist')}
     </div>`;
   }
 
@@ -761,6 +783,7 @@
       ${bonusBar}
       <div class="kn-opts mini">${s.cats.map((c) => `<div class="kn-opt ${sheet[c.key] != null ? 'done' : ''}"><span>${esc(c.name)}</span><b>${sheet[c.key] == null ? '' : sheet[c.key] === 0 ? '–' : sheet[c.key]}</b></div>`).join('')}</div>
       <details class="kn-all" data-k="knall"><summary>Block aller ansehen</summary><div class="kn-sheet-wrap">${knSheetTable(s)}</div></details>
+      ${knPushHint(s, 'wenn du dran bist')}
     </div>`;
   }
 
@@ -1201,7 +1224,7 @@
       onOpen: async () => {
         G.connected = true;
         const j = store.get('gp-join-' + code) || {};
-        const r = await G.sock.emit('join', { name: j.name, token: j.token, hostKey: j.hostKey });
+        const r = await G.sock.emit('join', { name: j.name, token: j.token, hostKey: j.hostKey, pushId: window.VHPush ? VHPush.id() : null });
         if (!r.ok) { G.sock.closed = true; store.del('gp-join-' + code); history.replaceState(null, '', '/spiele/gruppe/?room=' + code); return renderStart(r.error); }
         store.set('gp-join-' + code, { name: j.name, token: r.token, hostKey: j.hostKey });
         history.replaceState(null, '', '/spiele/gruppe/?room=' + code);

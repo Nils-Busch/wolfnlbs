@@ -135,3 +135,7 @@
 .fb-item.erledigt { opacity: .65; }
 .fb-item.neu { border-left: 5px solid var(--vh-club); }
 .fb-fuss { margin-top: 1rem; }
+
+/* Benachrichtigungen */
+.push-topics { border: 0; padding: 0; margin: .4rem 0 .9rem; }
+.push-topics legend { font-weight: 700; font-size: .9rem; margin-bottom: .2rem; padding: 0; }

@@ -38,6 +38,7 @@ import {
 } from "./http.js";
 import { issueAccessCookie, accessOrigin, dropGuestLinks } from "../zugang/gate.js";
 import { newFeedbackCount } from "../feedback.js";
+import { pushToTopic } from "../push.js";
 
 export const PERMISSIONS = [
   { key: "users.manage", label: "Konten freischalten & Rechte vergeben", area: "Konten" },
@@ -267,6 +268,8 @@ async function assertAdminRemains(env) {
 
 export async function deleteUserCascade(env, id) {
   await dropGuestLinks(env, id);
+  // Push-Abos des Kontos (Admin-Themen) gehen mit
+  await env.DB.prepare("DELETE FROM push_subs WHERE user_id = ?").bind(id).run().catch(() => {});
   // Feedback bleibt (mit Namen), verliert aber die Verbindung zum Konto
   await env.DB.prepare("UPDATE feedback SET user_id = NULL WHERE user_id = ?").bind(id).run().catch(() => {});
   await env.DB.batch([
@@ -329,6 +332,7 @@ export async function handleKontoApi(request, env, path) {
         .run();
       const cur = r && r.until > now ? r : { count: 0 };
       registrations.set(ip, { count: cur.count + 1, until: now + 60 * 60e3 });
+      await pushToTopic(env, "konto", { title: "Neue Konto-Anfrage", body: `${displayName} (@${username}) möchte ein Konto${via ? ` – ${via}` : ""}.`, url: "/konto/#users", tag: "konto" }).catch(() => {});
       return securityHeaders(json({ ok: true, pending: true }, 201));
     }
 

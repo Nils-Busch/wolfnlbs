@@ -10,6 +10,7 @@ import { makeId } from "../woelfe/ids.js";
 import { extraMethods } from "./partyExtra.js";
 import { KN_CATS, knScore, knTotals, knDone } from "./kniffel.js";
 import { savePaused, dropPaused } from "./pause.js";
+import { pushToIds, isPushId } from "../push.js";
 import { defaultSettings, placements, teamPlacements, eveningSummary, TITLES, EVENING_POINTS } from "./evening.js";
 import { TEAM_GAMES, teamMethods, parseCards, cardsText } from "./teamGames.js";
 export { defaultSettings, placements, teamPlacements, eveningSummary, TITLES, EVENING_POINTS };
@@ -189,7 +190,7 @@ export class PartyRoom extends DurableObject {
     const s = this.s;
     if (!s || s.phase !== "LOBBY" || Object.keys(s.players).length || s.game !== "kniffel") return { ok: false };
     for (const p of snap.players) {
-      s.players[p.id] = { id: p.id, token: p.token, name: p.name, joined: p.joined, score: knTotals(snap.kn.sheets[p.id] || {}).total, connected: false, away: true };
+      s.players[p.id] = { id: p.id, token: p.token, name: p.name, joined: p.joined, score: knTotals(snap.kn.sheets[p.id] || {}).total, connected: false, away: true, ...(isPushId(p.pushId) ? { pushId: p.pushId } : {}) };
     }
     s.order = Math.max(0, ...snap.players.map((p) => p.joined || 0));
     s.kn = { ...snap.kn, saveCode };
@@ -443,7 +444,15 @@ export class PartyRoom extends DurableObject {
       for (const id of live) s.players[id].score = knTotals(kn.sheets[id]).total;
       s.phase = "END";
       if (kn.saveCode) this.pauseDrop = kn.saveCode; // fertig: gespeicherter Stand wird gelöscht
-    } else if (kn.saveCode) this.pauseSave = true; // fortgesetztes Spiel: Stand nach jedem Zug sichern
+    } else {
+      if (kn.saveCode) this.pauseSave = true; // fortgesetztes Spiel: Stand nach jedem Zug sichern
+      // Wer jetzt dran ist und die Seite gerade nicht offen hat, bekommt eine Nachricht
+      const p = s.players[kn.order[kn.turn]];
+      if (p && !p.connected && p.pushId && s.phase === "PLAYING") {
+        const others = kn.order.filter((id) => s.players[id] && id !== p.id).map((id) => s.players[id].name);
+        (this.pushQueue ||= []).push({ ids: [p.pushId], msg: { title: "Du bist dran!", body: `Kniffel mit ${others.join(", ")} – Runde ${s.round} von 13.`, url: `/spiele/gruppe/?room=${s.code}`, tag: `kn-${s.code}` } });
+      }
+    }
   }
   knPresent(id) {
     const p = this.s.players[id];
@@ -457,7 +466,7 @@ export class PartyRoom extends DurableObject {
     const order = kn.order.filter((id) => s.players[id]);
     const players = order.map((id) => {
       const p = s.players[id];
-      return { id: p.id, name: p.name, token: p.token, joined: p.joined };
+      return { id: p.id, name: p.name, token: p.token, joined: p.joined, pushId: p.pushId || null };
     });
     const snap = {
       players,
@@ -592,6 +601,10 @@ export class PartyRoom extends DurableObject {
   async persist() {
     const s = this.s;
     if (!s) return;
+    // Push-Nachrichten aus diesem Zug verschicken
+    if (this.pushQueue?.length) {
+      for (const q of this.pushQueue.splice(0)) await pushToIds(this.env, q.ids, q.msg).catch(() => {});
+    }
     // Kniffel: gespeicherten Stand nachziehen bzw. nach dem Spielende löschen
     if (this.pauseDrop) {
       const code = this.pauseDrop;
@@ -966,7 +979,7 @@ export class PartyRoom extends DurableObject {
     },
 
     /* Handys */
-    join(ws, { name, token, hostKey }) {
+    join(ws, { name, token, hostKey, pushId }) {
       const s = this.s;
       let p = typeof token === "string" && token ? this.playersArr().find((x) => x.token === token) : null;
       if (!p) {
@@ -984,6 +997,7 @@ export class PartyRoom extends DurableObject {
         if (TEAM_GAMES.has(s.game)) this.tmSync();
       }
       p.connected = true;
+      if (isPushId(pushId)) p.pushId = pushId;
       if (p.away) {
         p.away = false;
         // kam zurück, während das Spiel schon weiterlief: ab der nächsten Runde wieder dran
@@ -994,6 +1008,15 @@ export class PartyRoom extends DurableObject {
       if (isHost) s.hostPlayer = p.id;
       ws.serializeAttachment({ role: "player", playerId: p.id, host: isHost });
       return { playerId: p.id, token: p.token, host: isHost };
+    },
+    // Benachrichtigungen für dieses Gerät an/aus (Kniffel: „Du bist dran“)
+    push(ws, { pushId }) {
+      const pid = this.requirePlayer(ws);
+      const p = this.s.players[pid];
+      if (pushId === null) delete p.pushId;
+      else if (isPushId(pushId)) p.pushId = pushId;
+      else throw new Error("Unbekanntes Gerät.");
+      return { quiet: true };
     },
     vote(ws, { targetId }) {
       const pid = this.requirePlayer(ws);

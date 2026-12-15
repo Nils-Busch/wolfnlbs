@@ -3,7 +3,7 @@
 // sofort an; der Zwischenspeicher springt nur ein, wenn keine Verbindung da ist.
 // Ausnahme: Schriften und Icons kommen zuerst aus dem Speicher (ändern sich nie).
 // Online-Spiele, Konten und Bestenlisten (/api/…) laufen nie über den Speicher.
-const CACHE = 'vereinsheim-v3';
+const CACHE = 'vereinsheim-v4';
 const PRECACHE = ['/', '/offline.html', '/shared/vereinsheim.css', '/hub.css', '/hub.js', '/shared/wimpel.js', '/spiele/', '/spiele/css/galerie.css', '/spiele/css/style.css', '/shared/fonts/barlow-500.woff2', '/shared/fonts/barlow-600.woff2', '/shared/fonts/barlow-700.woff2', '/shared/fonts/barlow-condensed-600.woff2', '/shared/fonts/barlow-condensed-700.woff2', '/shared/fonts/barlow-condensed-800.woff2', '/shared/icons/favicon.svg', '/shared/icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
@@ -39,5 +39,32 @@ self.addEventListener('fetch', (e) => {
       if (req.mode === 'navigate') return (await caches.match('/offline.html')) || Response.error();
       return Response.error();
     }
+  })());
+});
+
+// Push-Nachrichten (z. B. „Du bist dran!“ bei Kniffel). Der Inhalt kommt
+// verschlüsselt vom Vereinsheim-Server; ein Tipp öffnet die passende Seite.
+self.addEventListener('push', (e) => {
+  let m = {};
+  try { m = e.data ? e.data.json() : {}; } catch { m = { body: e.data ? e.data.text() : '' }; }
+  const url = typeof m.url === 'string' && m.url.startsWith('/') ? m.url : '/';
+  e.waitUntil(self.registration.showNotification(m.title || 'Vereinsheim', {
+    body: m.body || '',
+    icon: '/shared/icons/icon-192.png',
+    badge: '/shared/icons/icon-192.png',
+    tag: m.tag || undefined,
+    renotify: !!m.tag,
+    data: { url },
+  }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL(e.notification.data?.url || '/', location.origin).href;
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const same = wins.find((w) => w.url === url);
+    if (same) return same.focus();
+    if (wins[0] && 'navigate' in wins[0]) { await wins[0].navigate(url); return wins[0].focus(); }
+    return self.clients.openWindow(url);
   })());
 });

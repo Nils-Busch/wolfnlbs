@@ -66,6 +66,18 @@ wrangler.jsonc          Die komplette Cloudflare-Konfiguration
   Wer sich noch mit so einem alten Passwort anmeldet, sieht auf der Konto-Seite eine rote Warnung,
   bis es geändert ist. Ein Test (`tests/geheimnisse.test.js`) schlägt an, sobald in
   `wrangler.jsonc` ein Eintrag wie `PASSWORD`, `SECRET` oder `TOKEN` auftaucht.
+- **Benachrichtigungen (Web-Push):** ohne fremden Dienst – `worker/src/push.js` verschlüsselt
+  nach RFC 8291 (aes128gcm) und meldet sich mit VAPID (RFC 8292) beim Push-Dienst des Browsers.
+  Der VAPID-Schlüssel entsteht beim ersten Aufruf und liegt in D1 (`push_settings`), nichts im
+  Repo, nichts bei Cloudflare einzustellen. Abos in `push_subs` (eins pro Gerät, nur an echte
+  Push-Dienste: Google, Mozilla, Apple, Microsoft). Einschalten unter **Konto → Benachrichtigungen**
+  oder direkt bei Kniffel; Browser-Teil `shared/push.js`, Anzeige im Service Worker.
+  - **Kniffel:** „Du bist dran!“, wenn man an der Reihe ist und die Seite gerade nicht offen hat;
+    „Kniffel geht weiter“ an alle vom Tisch, wenn jemand ein pausiertes Spiel fortsetzt.
+  - **Admin:** „Neue Konto-Anfrage“ und „Neues Feedback“ (einzeln wählbar, nur mit
+    `users.manage`).
+  - **iPhone/iPad:** nur, wenn das Vereinsheim zum Home-Bildschirm hinzugefügt wurde.
+  - API `/api/push`: `key`, `subscribe`, `unsubscribe`, `status`, `test` (Probe-Nachricht).
 - **Feedback:** „Feedback geben“ steht unten auf jeder normalen Seite (`/feedback/`). Alle im
   Vereinsheim können Ideen, Fehler oder Lob schicken (höchstens 5 in 10 Minuten pro Gerät).
   Lesen, abhaken und löschen kann nur, wer Konten verwaltet: **Konto → Feedback**, neue

@@ -7,6 +7,7 @@ import { games as DUEL_GAMES } from "./rules.js";
 import { recordResult, dailyBoard, backfillIfEmpty, myStats } from "./dailyStats.js";
 import { resolveName, NameError } from "./names.js";
 import { loadPaused, markResumed, normPauseCode, isPauseCode } from "./pause.js";
+import { pushToIds } from "../push.js";
 import { tagesRaetsel as leiterRaetsel, pruefe as leiterPruefe, umwegeAus } from "../../../client-assets/raetsel/js/wortleiter-core.js";
 
 // 'desc' = mehr ist besser, 'asc' = weniger ist besser (z.B. Züge bei Memory).
@@ -168,6 +169,9 @@ async function handleParty(request, env, path) {
       const ok = await stub.restore(saved.state, code);
       if (!ok.ok) return json({ error: "Fortsetzen hat nicht geklappt." }, 500);
       await markResumed(env, code, room);
+      // Alle anderen vom Tisch benachrichtigen (wer fortsetzt, schickt seine Abo-ID mit)
+      const ids = saved.state.players.map((p) => p.pushId).filter((id) => id && id !== body.pushId);
+      await pushToIds(env, ids, { title: "Kniffel geht weiter", body: `${saved.title} – tippe zum Mitspielen.`, url: `/spiele/gruppe/?fortsetzen=${code}`, tag: `kn-${code}` }).catch(() => {});
       return json({ ok: true, roomCode: room, hostKey, seats, title: saved.title });
     }
     return json({ error: "Konnte keinen freien Raum-Code finden." }, 503);

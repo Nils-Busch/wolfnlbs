@@ -143,8 +143,35 @@ function accountView() {
         <label class="vh-field">Neues Passwort (mind. 8 Zeichen, kein Standardpasswort)<input name="next" type="password" minlength="8" required autocomplete="new-password"></label>
         <button class="vh-btn vh-btn-accent">Passwort ändern</button>
       </form>
+      ${pushCard()}
     </div>`);
 }
+
+/* ---------- Benachrichtigungen auf diesem Gerät ---------- */
+const PUSH_TOPICS = [['konto', 'Neue Konto-Anfragen'], ['feedback', 'Neues Feedback']];
+function pushCard() {
+  if (!window.VHPush) return '';
+  const st = VHPush.state();
+  const admin = can('users.manage');
+  const topics = VHPush.topics();
+  const text = {
+    'unsupported': 'Dieser Browser kann keine Benachrichtigungen anzeigen.',
+    'ios-install': 'Auf dem iPhone und iPad gehen Benachrichtigungen nur, wenn das Vereinsheim zum Home-Bildschirm hinzugefügt ist: im Teilen-Menü „Zum Home-Bildschirm“, dann von dort öffnen.',
+    'denied': 'Benachrichtigungen sind für diese Seite im Browser blockiert. Erlauben kannst du sie in den Website-Einstellungen des Browsers.',
+    'on': 'Auf diesem Gerät sind Benachrichtigungen an.',
+    'off': 'Bekomme eine Nachricht aufs Handy, zum Beispiel wenn du bei Kniffel dran bist oder ein pausiertes Spiel weitergeht.',
+  }[st];
+  return `<section class="vh-card push-card" data-k="push-${st}">
+    <h2>Benachrichtigungen</h2>
+    <p class="vh-hint">${text}</p>
+    ${admin && (st === 'on' || st === 'off') ? `<fieldset class="push-topics"><legend>Für dich als Admin</legend>${PUSH_TOPICS.map(([k, l]) => `<label class="vh-check"><input type="checkbox" name="topic" value="${k}" ${st === 'off' || topics.includes(k) ? 'checked' : ''}> ${l}</label>`).join('')}</fieldset>` : ''}
+    <div class="vh-row">
+      ${st === 'off' ? '<button class="vh-btn vh-btn-accent" data-action="push-on">Auf diesem Gerät einschalten</button>' : ''}
+      ${st === 'on' ? `${admin ? '<button class="vh-btn vh-btn-small" data-action="push-save">Auswahl speichern</button>' : ''}<button class="vh-btn vh-btn-small" data-action="push-test">Probe-Nachricht</button><button class="vh-btn vh-btn-small vh-btn-danger" data-action="push-off">Ausschalten</button>` : ''}
+    </div>
+  </section>`;
+}
+const pushTopicsChosen = () => [...document.querySelectorAll('.push-topics input[name=topic]:checked')].map((i) => i.value);
 
 function lookView() {
   shell(`
@@ -613,6 +640,11 @@ app.addEventListener('click', (e) => {
   if (!el) return;
   const id = el.dataset.id;
   const a = el.dataset.action;
+  if (a === 'push-on' || a === 'push-save') {
+    return run(async () => { await VHPush.enable(pushTopicsChosen()); }, a === 'push-on' ? 'Benachrichtigungen sind an.' : 'Gespeichert.');
+  }
+  if (a === 'push-off') return run(() => VHPush.disable(), 'Benachrichtigungen sind aus.');
+  if (a === 'push-test') return run(() => VHPush.test(), 'Probe-Nachricht verschickt.');
   if (a === 'fb-status') return run(() => api(`/feedback/${id}`, { method: 'PATCH', body: { status: el.dataset.status } }));
   if (a === 'fb-del' && confirm('Diese Rückmeldung löschen?')) return run(() => api(`/feedback/${id}`, { method: 'DELETE' }), 'Gelöscht.');
   if (a === 'logout-all') {
@@ -644,3 +676,6 @@ app.addEventListener('change', (e) => {
   const sel = e.target.closest('[data-ov-sort]');
   if (sel) { S.ovSort = sel.value; render(); }
 });
+
+// Gerät noch beim Server angemeldet? (Abo kann woanders gelöscht worden sein)
+if (window.VHPush) VHPush.check().catch(() => {});

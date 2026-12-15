@@ -10,6 +10,7 @@
 //   DELETE /:id                                          (users.manage)
 
 import { getUser, hasPerm } from "./konto/auth.js";
+import { pushToTopic } from "./push.js";
 import { fail, intId, str, json, securityHeaders, rejectNonJsonWrites, bodyReader, handleErrors } from "./konto/http.js";
 
 export const KINDS = { idee: "Idee", fehler: "Fehler", lob: "Lob", sonstiges: "Sonstiges" };
@@ -68,6 +69,7 @@ export async function handleFeedbackApi(request, env, path) {
       await env.DB.prepare("INSERT INTO feedback (created_at, user_id, name, kind, text, page) VALUES (?,?,?,?,?,?)")
         .bind(Date.now(), user ? user.id : null, name, kind, text, cleanPage(b.page))
         .run();
+      await pushToTopic(env, "feedback", { title: `Neues Feedback: ${KINDS[kind]}`, body: `${name ? `${name}: ` : ""}${text.slice(0, 140)}`, url: "/konto/#feedback", tag: "feedback" }).catch(() => {});
       return securityHeaders(json({ ok: true }, 201));
     }
 
