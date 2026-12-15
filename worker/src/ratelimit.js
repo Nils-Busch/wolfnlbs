@@ -18,6 +18,8 @@ export const RULES = [
   { method: "POST", re: /\/auth\/(login|register)$/, key: "auth", limit: 10, windowMs: 5 * 60_000 },
   // Zugangscode raten
   { method: "POST", re: /^\/api\/zugang\/code$/, key: "zugang", limit: 10, windowMs: 5 * 60_000 },
+  // Pausiertes Spiel fortsetzen (legt einen Raum an)
+  { method: "POST", re: /^\/api\/spiele\/party\/resume$/, key: "resume", limit: 20, windowMs: 10 * 60_000 },
   // Feedback schicken
   { method: "POST", re: /^\/api\/feedback\/?$/, key: "feedback", limit: 5, windowMs: 10 * 60_000 },
   // Bestenlisten-Einträge

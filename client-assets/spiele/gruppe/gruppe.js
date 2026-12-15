@@ -21,6 +21,12 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
     del(k) { try { localStorage.removeItem(k); } catch {} },
   };
+  // Pausierte Kniffel-Spiele auf diesem Gerät (mit eigenem Platz-Token)
+  const PAUSEN = {
+    all() { return (store.get('kn-pausen') || []).filter((e) => e && e.code && Date.now() - (e.at || 0) < 30 * 86400000); },
+    put(e) { store.set('kn-pausen', [e, ...PAUSEN.all().filter((x) => x.code !== e.code)].slice(0, 10)); },
+    drop(code) { store.set('kn-pausen', PAUSEN.all().filter((x) => x.code !== code)); },
+  };
   const PALETTE = ['#e05252', '#3f7be0', '#22a06b', '#d99a00', '#8a5cf0', '#e0658f', '#1aa3a3', '#c4622d'];
   const colorFor = (name) => { let h = 0; for (const ch of name) h = (h * 31 + ch.codePointAt(0)) >>> 0; return PALETTE[h % PALETTE.length]; };
   const initials = (name) => { const p = name.trim().split(/\s+/); return (p.length > 1 ? [...p[0]][0] + [...p[p.length - 1]][0] : [...p[0]].slice(0, 2).join('')).toUpperCase(); };
@@ -168,6 +174,7 @@
         </div>
         <p class="error" id="startErr">${esc(err)}</p>
       </form>
+      ${weiterHtml(params.get('fortsetzen'))}
       <h2 class="gp-sub">Neuen Raum eröffnen</h2>
       <div class="gp-games">${GAME_CARDS.map(([g, t, d, tag]) => `
         <article class="gp-game ${g} ${want === g ? 'want' : ''}">
@@ -180,6 +187,7 @@
         </article>`).join('')}</div>`;
     app.querySelectorAll('[data-create]').forEach((b) => (b.onclick = () => create(b.dataset.create)));
     app.querySelectorAll('[data-create-tv]').forEach((b) => (b.onclick = () => create(b.dataset.createTv, true)));
+    bindWeiter();
     app.querySelector('#joinForm').onsubmit = (e) => {
       e.preventDefault();
       const f = e.target;
@@ -192,6 +200,95 @@
     };
     if (pre) app.querySelector('[name=name]').focus();
     if (want) app.querySelector(`.gp-game.${CSS.escape(want)}`)?.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' });
+  }
+
+  /* ---------- Pausiertes Kniffel fortsetzen ---------- */
+  const fmtTag = (ms) => new Date(ms).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' });
+  function weiterHtml(pre) {
+    const list = PAUSEN.all();
+    const code = String(pre || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    return `<section class="panel gp-weiter${code ? ' want' : ''}" id="weiter">
+      <h2>Spiel fortsetzen</h2>
+      ${list.length ? `<ul class="gp-pausen">${list.map((e) => `<li data-k="pz${e.code}">
+        <span class="t"><b>${esc(e.title || 'Kniffel')}</b><small>pausiert ${esc(fmtTag(e.at))} · Code ${esc(e.code)}</small></span>
+        <button type="button" data-weiter="${esc(e.code)}">Weiterspielen</button>
+        <button type="button" class="ghost small" data-vergessen="${esc(e.code)}" aria-label="Aus der Liste entfernen" title="Aus der Liste entfernen">×</button></li>`).join('')}</ul>` : ''}
+      <form class="row" id="weiterForm">
+        <input name="code" maxlength="6" placeholder="K-CODE" autocomplete="off" aria-label="Code des pausierten Spiels" value="${esc(code)}" class="gp-code-in">
+        <button>Fortsetzen</button>
+      </form>
+      <p class="muted small">Pausiert wird während einer Kniffel-Partie im Menü der Spielleitung. Der Code hält 30 Tage.</p>
+    </section>`;
+  }
+  function bindWeiter() {
+    app.querySelectorAll('[data-weiter]').forEach((b) => (b.onclick = () => resumeGame(b.dataset.weiter)));
+    app.querySelectorAll('[data-vergessen]').forEach((b) => (b.onclick = () => { PAUSEN.drop(b.dataset.vergessen); renderStart(); }));
+    const f = app.querySelector('#weiterForm');
+    if (f) f.onsubmit = (e) => { e.preventDefault(); resumeGame(f.code.value); };
+    if (app.querySelector('.gp-weiter.want')) app.querySelector('#weiterForm [name=code]')?.focus();
+  }
+  async function resumeGame(raw) {
+    const code = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    if (!/^K[A-Z0-9]{5}$/.test(code)) return renderStart('Der Code hat 6 Zeichen und beginnt mit K.');
+    try {
+      const r = await fetch('/api/spiele/party/resume', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
+      const d = await r.json();
+      if (!r.ok || !d.ok) {
+        if (r.status === 404) PAUSEN.drop(code);
+        throw new Error(d.error || 'Fortsetzen hat nicht geklappt.');
+      }
+      if (d.hostKey) store.set('gp-host-' + d.roomCode, d.hostKey);
+      const mine = PAUSEN.all().find((e) => e.code === code);
+      // Eigener Platz von diesem Gerät bekannt: direkt hinsetzen
+      if (mine && mine.token) {
+        store.set('gp-join-' + d.roomCode, { name: mine.name, token: mine.token, hostKey: d.hostKey });
+        return startPlayer(d.roomCode);
+      }
+      renderSeats(code, d);
+    } catch (e) {
+      renderStart(e.message);
+    }
+  }
+  // Wer bist du? Plätze des pausierten Spiels zum Antippen
+  function renderSeats(code, d) {
+    G.mode = 'start';
+    const name = (() => { try { return localStorage.getItem('gg-name') || ''; } catch { return ''; } })();
+    app.className = 'gp gp-start';
+    app.innerHTML = `<section class="panel gp-seats">
+      <p class="kick">${ICON.kniffel} ${esc(d.title || 'Kniffel')}</p>
+      <h2>Wer bist du?</h2>
+      <p class="muted">Tippe deinen Namen an. Dein Punktezettel wartet schon.</p>
+      <div class="gp-seat-list">${d.seats.map((p) => `<button type="button" data-seat="${esc(p.name)}" ${p.away ? '' : 'disabled'}>${av({ name: p.name })}<b>${esc(p.name)}</b>${p.away ? '' : '<small>ist schon da</small>'}</button>`).join('')}</div>
+      <form class="row" id="seatWatch"><input name="name" maxlength="16" placeholder="Anderer Name" value="${esc(d.seats.some((p) => p.name === name) ? '' : name)}" aria-label="Name zum Zuschauen"><button class="ghost">Nur zuschauen</button></form>
+      <p class="muted small">Code ${esc(code)}${d.running ? ' · das Spiel läuft schon wieder' : ''}</p>
+      <p><button type="button" class="ghost small" id="seatBack">Zurück</button></p>
+    </section>`;
+    const go = (nm) => {
+      try { localStorage.setItem('gg-name', nm); } catch {}
+      store.set('gp-join-' + d.roomCode, { name: nm, hostKey: d.hostKey });
+      startPlayer(d.roomCode);
+    };
+    app.querySelectorAll('[data-seat]').forEach((b) => (b.onclick = () => go(b.dataset.seat)));
+    app.querySelector('#seatWatch').onsubmit = (e) => { e.preventDefault(); const nm = e.target.name.value.trim(); if (nm) go(nm); };
+    app.querySelector('#seatBack').onclick = () => renderStart();
+  }
+  // Pause/Fortsetzen: Liste auf diesem Gerät mitführen
+  function notePause(s) {
+    if (s.game !== 'kniffel' || !s.pausedCode) return;
+    if (s.phase === 'END') return PAUSEN.drop(s.pausedCode);
+    if (s.phase !== 'PAUSED' && s.phase !== 'RESUME' && s.phase !== 'PLAYING') return;
+    const old = PAUSEN.all().find((e) => e.code === s.pausedCode);
+    if (s.phase !== 'PAUSED' && !old) return; // nur merken, wer beim Pausieren dabei war
+    const seats = s.players.filter((p) => s.kn?.order.includes(p.id));
+    const j = G.mode === 'player' ? store.get('gp-join-' + s.code) || {} : {};
+    const inGame = G.mode === 'player' && s.kn?.order.includes(s.me?.id);
+    PAUSEN.put({
+      code: s.pausedCode,
+      title: `Kniffel mit ${seats.map((p) => p.name).join(', ')}`,
+      at: s.phase === 'PAUSED' ? Date.now() : old.at,
+      name: inGame ? s.me.name : old?.name,
+      token: inGame ? j.token : old?.token,
+    });
   }
 
   async function create(game, tvOnly = false) {
@@ -234,7 +331,7 @@
     G.sock = new Sock(code, {
       onOpen: async () => { G.connected = true; const r = await G.sock.emit('host', { hostKey: key }); if (!r.ok) { G.sock.closed = true; renderStart(r.error); } },
       onClose: () => { G.connected = false; },
-      onState: (s) => { clock.sync(s.serverNow); G.s = s; renderHost(); },
+      onState: (s) => { clock.sync(s.serverNow); G.s = s; notePause(s); renderHost(); },
       onGone: () => renderStart('Der Raum ist abgelaufen.'),
     });
   }
@@ -383,7 +480,13 @@
     } else if (s.game === 'kniffel') {
       if (s.phase === 'PLAYING') {
         body = knHost(s);
-        foot = `<button class="ghost" data-host="next" title="Trägt für die Person den besten freien Wert ein">Zug überspringen</button>`;
+        foot = `<button class="ghost" data-host="next" title="Trägt für die Person den besten freien Wert ein">Zug überspringen</button><button class="ghost" data-host="pause" title="Spielstand speichern und später weiterspielen">Pause</button>`;
+      } else if (s.phase === 'PAUSED') {
+        body = knPausedHtml(s, true);
+        foot = `<button data-host="unpause">Doch weiterspielen</button>`;
+      } else if (s.phase === 'RESUME') {
+        body = knResumeHtml(s);
+        foot = `<button class="big" data-host="resumeGo" ${knCanGo(s) ? '' : 'disabled'}>Weiterspielen</button>`;
       } else if (s.phase === 'END') {
         body = `<div class="gp-end"><h2>Endstand</h2>${podium(sortScore(s).map((p) => ({ name: p.name, score: p.score })))}</div>`;
         foot = `<button data-host="restart">Nochmal spielen</button>`;
@@ -527,6 +630,10 @@
     const ab = app.querySelector('[data-addbot]');
     if (ab) ab.onclick = () => act('addBot');
     app.querySelectorAll('[data-dl]').forEach((b) => (b.onclick = () => galleryDownload(b.dataset.dl)));
+    app.querySelectorAll('[data-copy-link]').forEach((b) => (b.onclick = async (e) => {
+      e.preventDefault();
+      try { await navigator.clipboard.writeText(b.dataset.copyLink); toast('Link kopiert.'); } catch { prompt('Link zum Fortsetzen:', b.dataset.copyLink); }
+    }));
   }
 
   /* ---------- Kniffel ---------- */
@@ -545,7 +652,7 @@
     };
     const row = (c) => `<tr><th>${esc(c.name)}${KN_HINT[c.key] ? `<small>${KN_HINT[c.key]}</small>` : ''}</th>${order.map((id) => cell(id, c)).join('')}</tr>`;
     return `<table class="kn-sheet">
-        <thead><tr><th>Runde ${s.round} / 13</th>${order.map((id) => `<th class="${id === kn.current ? 'cur' : ''}">${av(P[id])}<span>${esc(P[id].name)}</span></th>`).join('')}</tr></thead>
+        <thead><tr><th>Runde ${s.round} / 13</th>${order.map((id) => `<th class="${id === kn.current ? 'cur' : ''} ${P[id].away ? 'away' : ''}">${av(P[id])}<span>${esc(P[id].name)}</span>${P[id].away ? '<small>fehlt</small>' : ''}</th>`).join('')}</tr></thead>
         <tbody>
           <tr class="sec"><th colspan="${order.length + 1}">Oben</th></tr>
           ${s.cats.slice(0, 6).map(row).join('')}
@@ -561,7 +668,7 @@
     const order = kn.order.filter((id) => P[id]);
     const ranking = [...order].sort((a, b) => kn.totals[b].total - kn.totals[a].total);
     const top = Math.max(1, ...order.map((id) => kn.totals[id].total));
-    return `<ol class="kn-rank">${ranking.map((id) => `<li data-k="rk${id}" class="${id === kn.current ? 'cur' : ''} ${id === s.me?.id ? 'me' : ''}">${av(P[id])}<span class="n">${esc(P[id].name)}</span><span class="bar"><i style="width:${(kn.totals[id].total / top) * 100}%"></i></span><b>${kn.totals[id].total}</b></li>`).join('')}</ol>`;
+    return `<ol class="kn-rank">${ranking.map((id) => `<li data-k="rk${id}" class="${id === kn.current ? 'cur' : ''} ${id === s.me?.id ? 'me' : ''} ${P[id].away ? 'away' : ''}">${av(P[id])}<span class="n">${esc(P[id].name)}${P[id].away ? ' <small>fehlt</small>' : ''}</span><span class="bar"><i style="width:${(kn.totals[id].total / top) * 100}%"></i></span><b>${kn.totals[id].total}</b></li>`).join('')}</ol>`;
   }
   function knLastLine(s) {
     const kn = s.kn;
@@ -585,6 +692,31 @@
         ${knRank(s)}
       </div>
       <div class="kn-sheet-wrap">${knSheetTable(s)}</div></div>`;
+  }
+
+  // Pausiert: Code groß, damit ihn alle abfotografieren oder sich merken können
+  function knPausedHtml(s, host) {
+    const code = s.pausedCode || '';
+    const link = `${location.origin}/spiele/gruppe/?fortsetzen=${code}`;
+    return `<div class="gp-wait kn-pause">
+      <p class="kick">Kniffel pausiert</p>
+      <p class="gp-tiles">${[...code].map((c) => `<span>${esc(c)}</span>`).join('')}</p>
+      <p class="muted">Später weiter: <b>Gruppenspiele → Spiel fortsetzen</b> und diesen Code eingeben. Auf diesem Gerät steht das Spiel schon in der Liste.</p>
+      <p class="muted small">Der Code hält 30 Tage. <a href="${esc(link)}" data-copy-link="${esc(link)}">Link kopieren</a></p>
+      ${host ? '' : '<p class="muted small">Die Spielleitung kann auch gleich weiterspielen.</p>'}
+      ${host && G.mode === 'player' ? '<button data-host="unpause">Doch weiterspielen</button>' : ''}
+    </div>`;
+  }
+  const knCanGo = (s) => s.players.some((p) => s.kn?.order.includes(p.id) && !p.away);
+  function knResumeHtml(s) {
+    const seats = s.players.filter((p) => s.kn?.order.includes(p.id));
+    const back = seats.filter((p) => !p.away).length;
+    return `<div class="gp-wait kn-resume">
+      <p class="kick">Kniffel geht weiter</p>
+      <p class="big">${back} von ${seats.length} wieder da</p>
+      <ul class="kn-seats">${seats.map((p) => `<li data-k="ks${p.id}-${p.away ? 0 : 1}" class="${p.away ? 'away' : 'da'}">${av(p)}<b>${esc(p.name)}</b><span>${p.away ? 'fehlt noch' : 'ist da'}</span><em>${s.kn.totals[p.id]?.total ?? 0} Pkt</em></li>`).join('')}</ul>
+      <p class="muted small">Wer fehlt, wird übersprungen und kann später jederzeit wieder einsteigen: Gruppenspiele → Spiel fortsetzen.</p>
+    </div>`;
   }
 
   function knPhone(s) {
@@ -1075,7 +1207,7 @@
         history.replaceState(null, '', '/spiele/gruppe/?room=' + code);
       },
       onClose: () => { G.connected = false; },
-      onState: (s) => { clock.sync(s.serverNow); const prev = G.s; G.s = s; renderPlayer(prev); },
+      onState: (s) => { clock.sync(s.serverNow); const prev = G.s; G.s = s; notePause(s); renderPlayer(prev); },
       onEvent: (e, p) => {
         if (e === 'kicked' || e === 'left') { G.sock.closed = true; clearInterval(G.tick); store.del('gp-join-' + code); history.replaceState(null, '', '/spiele/gruppe/'); renderStart(e === 'kicked' ? 'Du wurdest aus dem Raum entfernt.' : ''); if (e === 'left') toast('Du hast die Gruppe verlassen.'); }
         if (e === 'host' && p?.hostKey) {
@@ -1136,7 +1268,8 @@
     } else if (s.game === 'wwe') {
       body = wwePhone(s);
     } else if (s.game === 'kniffel') {
-      body = s.phase === 'PLAYING' ? knPhone(s) : endPhone(sortScore(s));
+      body = s.phase === 'PLAYING' ? knPhone(s) : s.phase === 'PAUSED' ? knPausedHtml(s, s.me.host) : s.phase === 'RESUME' ? knResumeHtml(s) : endPhone(sortScore(s));
+      if (s.me.host && s.phase === 'RESUME') body += `<button class="big sh-next" data-host="resumeGo" ${knCanGo(s) ? '' : 'disabled'}>Weiterspielen</button>`;
       // Hinweis, wenn man an die Reihe kommt
       if (s.phase === 'PLAYING' && s.kn.current === s.me.id && prev?.kn && prev.kn.current !== s.me.id) { vibrate([60, 60, 60]); toast('Du bist dran!'); }
     } else if (s.game === 'maexchen') {
@@ -1186,14 +1319,14 @@
       }
     }
     if (s.phase === 'END' && !s.me.host) body += `${s.game === 'draw' ? galleryHtml(s) : ''}${eveningTable(s)}<p class="muted small center">Die Spielleitung wählt das nächste Spiel.</p>`;
-    if (s.me.host && s.phase !== 'LOBBY') {
+    if (s.me.host && s.phase !== 'LOBBY' && !(s.game === 'kniffel' && (s.phase === 'PAUSED' || s.phase === 'RESUME'))) {
       body += s.phase === 'END'
         ? `<div class="sh-ctl open">${s.game === 'draw' ? galleryHtml(s) : ''}<button data-host="restart">Nochmal ${esc(s.gameName)}</button>${gamePicker(s, 'Oder ein anderes Spiel')}<button class="ghost" data-host="finale">Siegerehrung</button>${eveningTable(s)}</div>`
         : s.phase === 'FINALE'
         ? `<div class="sh-ctl open"><button data-host="restart">Weiter spielen</button></div>`
         : (() => {
           const c = hostCtl(s);
-          return `${c.main ? `<button class="big sh-next" data-host="next" data-k="shn-${s.phase}">${c.main}</button>` : ''}<details class="sh-ctl" data-k="shctl"><summary>Spielleitung</summary>${c.side ? `<button class="ghost small" data-host="next">${c.side}</button>` : ''}<button class="ghost small" data-host="restart">Zurück in den Warteraum</button></details>`;
+          return `${c.main ? `<button class="big sh-next" data-host="next" data-k="shn-${s.phase}">${c.main}</button>` : ''}<details class="sh-ctl" data-k="shctl"><summary>Spielleitung</summary>${c.side ? `<button class="ghost small" data-host="next">${c.side}</button>` : ''}${s.game === 'kniffel' && s.phase === 'PLAYING' ? '<button class="ghost small" data-host="pause">Pause – später weiterspielen</button>' : ''}<button class="ghost small" data-host="restart">Zurück in den Warteraum</button></details>`;
         })();
     }
     app.className = `gp gp-player g-${s.game}`;

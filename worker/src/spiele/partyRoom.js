@@ -8,7 +8,8 @@
 import { DurableObject } from "cloudflare:workers";
 import { makeId } from "../woelfe/ids.js";
 import { extraMethods } from "./partyExtra.js";
-import { KN_CATS, knScore, knTotals } from "./kniffel.js";
+import { KN_CATS, knScore, knTotals, knDone } from "./kniffel.js";
+import { savePaused, dropPaused } from "./pause.js";
 import { defaultSettings, placements, teamPlacements, eveningSummary, TITLES, EVENING_POINTS } from "./evening.js";
 import { TEAM_GAMES, teamMethods, parseCards, cardsText } from "./teamGames.js";
 export { defaultSettings, placements, teamPlacements, eveningSummary, TITLES, EVENING_POINTS };
@@ -173,7 +174,32 @@ export class PartyRoom extends DurableObject {
     return { created: true };
   }
   async exists() {
-    return this.s ? { exists: true, game: this.s.game } : { exists: false };
+    if (!this.s) return { exists: false };
+    const kn = this.s.kn;
+    // Plätze eines fortgesetzten Kniffels: wer sitzt schon wieder, wer fehlt
+    const seats = kn?.saveCode ? kn.order.filter((id) => this.s.players[id]).map((id) => ({ name: this.s.players[id].name, away: !!this.s.players[id].away })) : null;
+    return { exists: true, game: this.s.game, saveCode: kn?.saveCode || null, seats };
+  }
+
+  /**
+   * Fortsetzen: einen frisch angelegten Raum mit einem pausierten Kniffel-Stand
+   * füllen. Alle Plätze sind erst „away“, bis die Person wieder beitritt.
+   */
+  async restore(snap, saveCode) {
+    const s = this.s;
+    if (!s || s.phase !== "LOBBY" || Object.keys(s.players).length || s.game !== "kniffel") return { ok: false };
+    for (const p of snap.players) {
+      s.players[p.id] = { id: p.id, token: p.token, name: p.name, joined: p.joined, score: knTotals(snap.kn.sheets[p.id] || {}).total, connected: false, away: true };
+    }
+    s.order = Math.max(0, ...snap.players.map((p) => p.joined || 0));
+    s.kn = { ...snap.kn, saveCode };
+    s.round = snap.round || 1;
+    if (snap.settings) s.settings = { ...s.settings, ...snap.settings };
+    s.runId = 1;
+    s.runPlayers = snap.players.map((p) => p.id);
+    s.phase = "RESUME";
+    await this.persist();
+    return { ok: true };
   }
 
   /* ---------- Hilfen ---------- */
@@ -199,7 +225,7 @@ export class PartyRoom extends DurableObject {
     return this.playersArr().filter((p) => p.connected);
   }
   pub(p) {
-    return { id: p.id, name: p.name, connected: p.connected, score: p.score || 0, bot: !!p.bot };
+    return { id: p.id, name: p.name, connected: p.connected, score: p.score || 0, bot: !!p.bot, away: !!p.away };
   }
 
   /* ---------- Ansicht (Handys sehen fremde Antworten erst in der Auswertung) ---------- */
@@ -223,6 +249,8 @@ export class PartyRoom extends DurableObject {
       games: GAMES,
       evening: s.evening && s.evening.played.length ? eveningSummary(s.evening) : null,
       galleryMeta: (s.gallery || []).map((g, i) => ({ i, word: g.word, drawer: g.drawer })),
+      // Kniffel pausiert/fortgesetzt: Code, unter dem der Spielstand liegt
+      pausedCode: s.game === "kniffel" ? s.kn?.saveCode || null : null,
     };
     // Eigene Montagsmaler-Wörter sieht nur die Spielleitung
     if (s.game === "draw") {
@@ -397,22 +425,63 @@ export class PartyRoom extends DurableObject {
   knAdvance() {
     const s = this.s;
     const kn = s.kn;
-    // nächste Person, die noch in diesem Spiel ist
+    // nächste Person, die noch in diesem Spiel ist, da ist (nicht „fehlt“ nach
+    // dem Fortsetzen) und noch freie Felder hat
     for (let k = 1; k <= kn.order.length; k++) {
       const idx = (kn.turn + k) % kn.order.length;
       if (idx === 0) s.round++;
-      if (s.players[kn.order[idx]]) {
+      const id = kn.order[idx];
+      if (this.knPresent(id) && !knDone(kn.sheets[id])) {
         kn.turn = idx;
         break;
       }
     }
     kn.held = [false, false, false, false, false];
     kn.rollsLeft = 3;
-    const live = kn.order.filter((id) => s.players[id]);
-    if (live.every((id) => KN_CATS.every((c) => kn.sheets[id]?.[c.key] != null))) {
+    const live = kn.order.filter((id) => this.knPresent(id));
+    if (live.every((id) => knDone(kn.sheets[id]))) {
       for (const id of live) s.players[id].score = knTotals(kn.sheets[id]).total;
       s.phase = "END";
-    }
+      if (kn.saveCode) this.pauseDrop = kn.saveCode; // fertig: gespeicherter Stand wird gelöscht
+    } else if (kn.saveCode) this.pauseSave = true; // fortgesetztes Spiel: Stand nach jedem Zug sichern
+  }
+  knPresent(id) {
+    const p = this.s.players[id];
+    return !!p && !p.away;
+  }
+  /** Stand fürs Pausieren: nur Plätze im Spiel, laufender Zug beginnt neu. */
+  knSnapshot() {
+    const s = this.s;
+    const kn = s.kn;
+    const cur = kn.order[kn.turn];
+    const order = kn.order.filter((id) => s.players[id]);
+    const players = order.map((id) => {
+      const p = s.players[id];
+      return { id: p.id, name: p.name, token: p.token, joined: p.joined };
+    });
+    const snap = {
+      players,
+      round: s.round,
+      settings: s.settings,
+      kn: {
+        order,
+        turn: Math.max(0, order.indexOf(cur)),
+        dice: kn.dice,
+        held: [false, false, false, false, false],
+        rollsLeft: 3,
+        rollId: (kn.rollId || 0) + 1,
+        last: null,
+        sheets: Object.fromEntries(order.map((id) => [id, kn.sheets[id] || {}])),
+      },
+    };
+    const title = `Kniffel mit ${players.map((p) => p.name).join(", ")}`;
+    return { snap, title, names: players.map((p) => p.name) };
+  }
+  async knSaveNow() {
+    const kn = this.s.kn;
+    const { snap, title, names } = this.knSnapshot();
+    kn.saveCode = await savePaused(this.env, { code: kn.saveCode || null, game: "kniffel", title, names, state: snap });
+    return kn.saveCode;
   }
   knEnter(pid, key) {
     const kn = this.s.kn;
@@ -523,6 +592,16 @@ export class PartyRoom extends DurableObject {
   async persist() {
     const s = this.s;
     if (!s) return;
+    // Kniffel: gespeicherten Stand nachziehen bzw. nach dem Spielende löschen
+    if (this.pauseDrop) {
+      const code = this.pauseDrop;
+      this.pauseDrop = null;
+      this.pauseSave = false;
+      await dropPaused(this.env, code).catch(() => {});
+    } else if (this.pauseSave && s.game === "kniffel" && s.phase === "PLAYING" && s.kn?.saveCode) {
+      this.pauseSave = false;
+      await this.knSaveNow().catch(() => {});
+    }
     if (this.sockets().length) s.emptySince = null;
     else if (!s.emptySince) s.emptySince = Date.now();
     if (s.game === "maexchen") this.mxBotPlan();
@@ -660,7 +739,7 @@ export class PartyRoom extends DurableObject {
     if (TEAM_GAMES.has(s.game)) this.tmRemove(playerId);
     if (s.game === "draw" && s.dr && s.dr.drawer === playerId && (s.phase === "CHOOSE" || s.phase === "DRAW")) this.drEndTurn("left");
     if (s.game === "kniffel" && s.phase === "PLAYING" && s.kn) {
-      if (s.kn.order.every((id) => !s.players[id])) s.phase = "END";
+      if (s.kn.order.every((id) => !this.knPresent(id))) s.phase = "END";
       else if (this.knCurrent() === playerId) this.knAdvance();
     }
     if (s.game === "wwe") this.wweMaybeAll();
@@ -809,6 +888,35 @@ export class PartyRoom extends DurableObject {
       Object.assign(s, { phase: "LOBBY", round: 0, endsAt: null, votes: {}, result: null, history: [], answers: {}, flags: {}, roundScores: null, letter: null, usedLetters: [], stoppedBy: null, kn: null, mx: null, dr: null, ag: null, ex: null });
       if (TEAM_GAMES.has(s.game)) this.tmSync();
     },
+    // Kniffel pausieren: Stand mit Code in D1, alle sehen den Code
+    async pause(ws) {
+      this.requireHost(ws);
+      const s = this.s;
+      if (s.game !== "kniffel" || s.phase !== "PLAYING" || !s.kn) throw new Error("Pausieren geht während einer Kniffel-Partie.");
+      if (!this.env?.DB) throw new Error("Speichern ist gerade nicht möglich.");
+      await this.knSaveNow();
+      s.phase = "PAUSED";
+      s.endsAt = null;
+      s.kn.held = [false, false, false, false, false];
+      s.kn.rollsLeft = 3;
+      s.kn.last = null;
+    },
+    unpause(ws) {
+      this.requireHost(ws);
+      const s = this.s;
+      if (s.phase !== "PAUSED") throw new Error("Das Spiel ist nicht pausiert.");
+      s.phase = "PLAYING";
+    },
+    // Fortgesetzt: Spielleitung startet, sobald genug Leute wieder da sind
+    resumeGo(ws) {
+      this.requireHost(ws);
+      const s = this.s;
+      if (s.phase !== "RESUME" || !s.kn) throw new Error("Hier gibt es nichts fortzusetzen.");
+      const present = s.kn.order.filter((id) => this.knPresent(id) && !knDone(s.kn.sheets[id]));
+      if (!present.length) throw new Error("Noch ist niemand mit freien Feldern wieder da.");
+      s.phase = "PLAYING";
+      if (!present.includes(this.knCurrent())) this.knAdvance();
+    },
     // Spieleabend: im selben Raum ein anderes Spiel wählen (Mitspielende bleiben)
     switchGame(ws, { game }) {
       this.requireHost(ws);
@@ -864,6 +972,11 @@ export class PartyRoom extends DurableObject {
       if (!p) {
         const clean = String(name || "").replace(/\s+/g, " ").trim().slice(0, 16);
         if (!clean) throw new Error("Bitte gib einen Namen ein.");
+        // Fortgesetztes Kniffel: freien Platz mit diesem Namen wieder einnehmen
+        p = this.playersArr().find((x) => x.away && x.name.toLowerCase() === clean.toLowerCase()) || null;
+      }
+      if (!p) {
+        const clean = String(name || "").replace(/\s+/g, " ").trim().slice(0, 16);
         if (this.playersArr().some((x) => x.name.toLowerCase() === clean.toLowerCase())) throw new Error("Dieser Name ist schon vergeben.");
         if (this.playersArr().length >= MAX_PLAYERS) throw new Error("Der Raum ist voll.");
         p = { id: makeId(8), token: makeId(16), name: clean, score: 0, connected: true, joined: ++s.order };
@@ -871,6 +984,11 @@ export class PartyRoom extends DurableObject {
         if (TEAM_GAMES.has(s.game)) this.tmSync();
       }
       p.connected = true;
+      if (p.away) {
+        p.away = false;
+        // kam zurück, während das Spiel schon weiterlief: ab der nächsten Runde wieder dran
+        if (s.game === "kniffel" && s.phase === "PLAYING" && s.kn && !this.knPresent(this.knCurrent())) this.knAdvance();
+      }
       // Bei Mäxchen/Montagsmaler spielt die Spielleitung selbst mit (hostKey beim Beitreten)
       const isHost = typeof hostKey === "string" && hostKey === s.hostKey;
       if (isHost) s.hostPlayer = p.id;

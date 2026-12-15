@@ -40,3 +40,8 @@ export function knTotals(sheet) {
   const lower = KN_CATS.filter((c) => !c.upper).reduce((a, c) => a + (sheet[c.key] || 0), 0);
   return { upper, bonus, lower, total: upper + bonus + lower };
 }
+
+/** Alle 13 Felder belegt? */
+export function knDone(sheet) {
+  return KN_CATS.every((c) => sheet?.[c.key] != null);
+}

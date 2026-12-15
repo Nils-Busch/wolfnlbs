@@ -6,6 +6,7 @@ export { PartyRoom } from "./partyRoom.js";
 import { games as DUEL_GAMES } from "./rules.js";
 import { recordResult, dailyBoard, backfillIfEmpty, myStats } from "./dailyStats.js";
 import { resolveName, NameError } from "./names.js";
+import { loadPaused, markResumed, normPauseCode, isPauseCode } from "./pause.js";
 import { tagesRaetsel as leiterRaetsel, pruefe as leiterPruefe, umwegeAus } from "../../../client-assets/raetsel/js/wortleiter-core.js";
 
 // 'desc' = mehr ist besser, 'asc' = weniger ist besser (z.B. Züge bei Memory).
@@ -130,6 +131,8 @@ function partyStub(env, code) {
 //   POST /party            { game: "wwe" | "slf" | "kniffel" | "maexchen" | "draw" | "agent" | "explain" } -> { roomCode, hostKey }
 //   GET  /party/:code      Gibt es den Raum?
 //   GET  /party/:code/ws   WebSocket für Bildschirm und Handys
+//   POST /party/resume     { code } pausiertes Kniffel fortsetzen -> { roomCode, hostKey?, seats }
+//   GET  /party/pause/:code   Gibt es den pausierten Spielstand noch?
 async function handleParty(request, env, path) {
   if (path === "/party" && request.method === "POST") {
     const body = (await readJson(request)) || {};
@@ -142,6 +145,38 @@ async function handleParty(request, env, path) {
       if (r.created) return json({ ok: true, roomCode: code, hostKey });
     }
     return json({ error: "Konnte keinen freien Raum-Code finden." }, 503);
+  }
+  // Pausiertes Kniffel fortsetzen: läuft es schon wieder in einem Raum, dorthin;
+  // sonst neuen Raum anlegen und den Stand hineinladen.
+  if (path === "/party/resume" && request.method === "POST") {
+    const body = (await readJson(request)) || {};
+    const code = normPauseCode(body.code);
+    if (!isPauseCode(code)) return json({ error: "Der Code hat 6 Zeichen und beginnt mit K." }, 400);
+    const saved = await loadPaused(env, code);
+    if (!saved) return json({ error: "Zu diesem Code gibt es kein pausiertes Spiel (mehr)." }, 404);
+    if (saved.room && saved.room_until > Date.now()) {
+      const info = await partyStub(env, saved.room).exists();
+      if (info.exists && info.saveCode === code) return json({ ok: true, roomCode: saved.room, seats: info.seats, title: saved.title, running: true });
+    }
+    const seats = saved.names.map((name) => ({ name, away: true }));
+    const hostKey = randomCode(12) + randomCode(12);
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const room = randomCode();
+      const stub = partyStub(env, room);
+      const r = await stub.init(room, { game: saved.game, hostKey });
+      if (!r.created) continue;
+      const ok = await stub.restore(saved.state, code);
+      if (!ok.ok) return json({ error: "Fortsetzen hat nicht geklappt." }, 500);
+      await markResumed(env, code, room);
+      return json({ ok: true, roomCode: room, hostKey, seats, title: saved.title });
+    }
+    return json({ error: "Konnte keinen freien Raum-Code finden." }, 503);
+  }
+  const pinfo = path.match(/^\/party\/pause\/([^/]+)$/);
+  if (pinfo && request.method === "GET") {
+    const saved = await loadPaused(env, normPauseCode(decodeURIComponent(pinfo[1])));
+    if (!saved) return json({ exists: false });
+    return json({ exists: true, title: saved.title, names: saved.names, updated: saved.updated_at, expires: saved.expires_at });
   }
   const ws = path.match(/^\/party\/([^/]+)\/ws$/);
   if (ws) {

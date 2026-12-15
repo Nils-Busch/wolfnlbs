@@ -146,6 +146,14 @@ Wer sein Handy neu lädt, landet wieder auf seinem Platz.
     Würfel antippen = festhalten) und trägt in eines der 13 Felder ein. Der Bildschirm zeigt die
     Würfel groß und den Block aller. Bonus 35 ab 63 Punkten oben. „Zug überspringen“ trägt für
     abwesende Personen den besten freien Wert ein.
+    - **Pausieren und an einem anderen Tag weiterspielen:** Die Spielleitung tippt „Pause –
+      später weiterspielen“. Der Stand landet unter einem Code wie `KMH3V9` in D1
+      (`paused_games`, 30 Tage, `worker/src/spiele/pause.js`), alle sehen den Code, und jedes
+      Gerät merkt sich das Spiel samt eigenem Platz. Unter **Gruppenspiele → Spiel fortsetzen**
+      (oder `/spiele/gruppe/?fortsetzen=KMH3V9`) entsteht ein neuer Raum mit allen Zetteln:
+      Auf dem alten Gerät sitzt man sofort wieder auf seinem Platz, sonst tippt man seinen Namen an.
+      Wer fehlt, wird übersprungen und kann später einsteigen. Solange der neue Raum lebt, führt
+      derselbe Code dorthin. Nach jedem Zug wird der Stand nachgezogen, am Spielende gelöscht.
   - **Mäxchen online** – jede Person am eigenen Handy, auch über die Ferne. Wer den Raum eröffnet,
     spielt selbst mit und leitet das Spiel (Start, Deckelzahl, Entfernen, Zug überspringen).
     Würfel verdeckt, Becher antippen zum heimlichen Schauen, ansagen, glauben oder aufdecken.

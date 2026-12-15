@@ -30,3 +30,22 @@ test("Kniffel: Bonus ab 63 Punkten oben", () => {
   assert.equal(knTotals({ ...sheet, sixes: 12 }).bonus, 0);
   assert.equal(KN_CATS.length, 13);
 });
+
+test("Kniffel: Zettel vollständig erst mit allen 13 Feldern", async () => {
+  const { knDone, KN_CATS } = await import("../worker/src/spiele/kniffel.js");
+  const sheet = {};
+  assert.equal(knDone(sheet), false);
+  for (const c of KN_CATS.slice(0, 12)) sheet[c.key] = 0;
+  assert.equal(knDone(sheet), false);
+  sheet[KN_CATS[12].key] = 0; // gestrichen zählt als belegt
+  assert.equal(knDone(sheet), true);
+  assert.equal(knDone(undefined), false);
+});
+
+test("Pausierte Spiele: Codes werden normalisiert und geprüft", async () => {
+  const { normPauseCode, isPauseCode } = await import("../worker/src/spiele/pause.js");
+  assert.equal(normPauseCode(" kmh-3v9 "), "KMH3V9");
+  assert.ok(isPauseCode("KMH3V9"));
+  assert.ok(!isPauseCode("ABCD"));
+  assert.ok(!isPauseCode("XMH3V9"));
+});

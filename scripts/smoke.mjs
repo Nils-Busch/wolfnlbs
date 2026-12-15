@@ -187,7 +187,46 @@ try {
   const sw = await anna.emit("switchGame", { game: "kniffel" });
   await sleep(300);
   sw.ok && anna.state.game === "kniffel" && !anna.state.players.some((p) => p.bot) ? ok("Spiel gewechselt, Computer entfernt") : bad("Spiel wechseln");
+  // Kniffel pausieren und an anderem Tag fortsetzen
+  const knZug = async (cs) => {
+    const s = cs[0].state;
+    const me = cs.find((c) => c.state?.me?.id === s.kn.current);
+    await me.emit("roll");
+    await sleep(150);
+    const free = me.state.cats.find((c) => me.state.kn.sheets[me.state.me.id]?.[c.key] == null);
+    await me.emit("score", { key: free.key });
+    await sleep(200);
+  };
+  (await anna.emit("start")).ok ? ok("Kniffel gestartet") : bad("Kniffel starten");
+  await sleep(300);
+  for (let i = 0; i < 3; i++) await knZug([anna, ben]);
+  (await ben.emit("pause")).ok ? bad("Ben durfte pausieren") : ok("nur die Spielleitung pausiert");
+  const pz = await anna.emit("pause");
+  await sleep(300);
+  const pcode = anna.state.pausedCode;
+  pz.ok && anna.state.phase === "PAUSED" && /^K[A-Z0-9]{5}$/.test(pcode || "") ? ok(`Kniffel pausiert (${pcode})`) : bad("Kniffel pausieren");
+  const annaToken = j1.token;
+  const vorher = JSON.stringify(anna.state.kn.sheets);
   anna.ws.close(); ben.ws.close();
+  const info = await (await send(`/api/spiele/party/pause/${pcode}`, admin)).json();
+  info.exists && info.names.length === 2 ? ok("pausierter Stand abrufbar") : bad("pausierter Stand fehlt");
+  const rs = await (await send("/api/spiele/party/resume", admin, { method: "POST", body: JSON.stringify({ code: pcode }) })).json();
+  rs.ok && rs.hostKey && rs.roomCode !== room.roomCode && rs.seats.every((x) => x.away) ? ok("fortgesetzt in neuem Raum") : bad("Fortsetzen");
+  const anna2 = client(rs.roomCode), ben2 = client(rs.roomCode);
+  await Promise.all([anna2.open, ben2.open]);
+  const ja = await anna2.emit("join", { token: annaToken, hostKey: rs.hostKey });
+  await sleep(200);
+  ja.ok && anna2.state.phase === "RESUME" && JSON.stringify(anna2.state.kn.sheets) === vorher ? ok("Platz per Gerät wieder eingenommen, Zettel unverändert") : bad("Platz einnehmen");
+  const rs2 = await (await send("/api/spiele/party/resume", admin, { method: "POST", body: JSON.stringify({ code: pcode }) })).json();
+  rs2.running && rs2.roomCode === rs.roomCode && rs2.seats.some((x) => x.name === "Anna" && !x.away) ? ok("zweites Fortsetzen führt in denselben Raum") : bad("doppelter Raum");
+  (await anna2.emit("resumeGo")).ok ? ok("weiter ohne Ben") : bad("weiterspielen");
+  await sleep(200);
+  for (let i = 0; i < 2; i++) await knZug([anna2]);
+  anna2.state.kn.current === anna2.state.me.id ? ok("fehlender Ben wird übersprungen") : bad("Ben nicht übersprungen");
+  const jb = await ben2.emit("join", { name: "ben" });
+  await sleep(200);
+  jb.ok && !anna2.state.players.find((p) => p.name === "Ben").away ? ok("Ben steigt per Namen wieder ein") : bad("Ben wieder einsteigen");
+  anna2.ws.close(); ben2.ws.close();
 
   // Teamspiele: Agentenrunde mit 4 Personen – Hinweis geben, Karte markieren und aufdecken
   const ag = await (await send("/api/spiele/party", admin, { method: "POST", body: JSON.stringify({ game: "agent" }) })).json();
