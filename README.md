@@ -158,6 +158,9 @@ Wer sein Handy neu lädt, landet wieder auf seinem Platz.
     Würfel antippen = festhalten) und trägt in eines der 13 Felder ein. Der Bildschirm zeigt die
     Würfel groß und den Block aller. Bonus 35 ab 63 Punkten oben. „Zug überspringen“ trägt für
     abwesende Personen den besten freien Wert ein.
+    - **Raum-Lebensdauer:** Kniffel-Räume bleiben 24 Stunden bestehen, auch wenn zwischendurch
+      niemand verbunden ist (übrige Gruppenspiele: 1 Stunde leer, höchstens 24 Stunden). Die Werte
+      stehen oben in `worker/src/spiele/partyRoom.js` (`KNIFFEL_EMPTY_CLEANUP_MS`, `KNIFFEL_MAX_AGE_MS`).
     - **Pausieren und an einem anderen Tag weiterspielen:** Die Spielleitung tippt „Pause –
       später weiterspielen“. Der Stand landet unter einem Code wie `KMH3V9` in D1
       (`paused_games`, 30 Tage, `worker/src/spiele/pause.js`), alle sehen den Code, und jedes

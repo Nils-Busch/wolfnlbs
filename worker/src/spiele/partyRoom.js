@@ -16,8 +16,19 @@ import { TEAM_GAMES, teamMethods, parseCards, cardsText } from "./teamGames.js";
 export { defaultSettings, placements, teamPlacements, eveningSummary, TITLES, EVENING_POINTS };
 export { KN_CATS, knScore, knTotals };
 
-const EMPTY_CLEANUP_MS = 60 * 60 * 1000;
-const MAX_AGE_MS = 24 * 60 * 60 * 1000;
+// Wann ein Raum aufgeräumt wird: nach EMPTY_CLEANUP_MS ohne jede Verbindung,
+// spätestens MAX_AGE_MS nach dem Anlegen. Werte in Millisekunden.
+const EMPTY_CLEANUP_MS = 60 * 60 * 1000; // alle Gruppenspiele: 1 Stunde leer
+const MAX_AGE_MS = 24 * 60 * 60 * 1000; // alle Gruppenspiele: höchstens 24 Stunden
+// Kniffel dauert länger und darf auch mal leer stehen (Handys schlafen, Pause am Abend)
+const KNIFFEL_EMPTY_CLEANUP_MS = 24 * 60 * 60 * 1000; // Kniffel: 24 Stunden leer
+const KNIFFEL_MAX_AGE_MS = 24 * 60 * 60 * 1000; // Kniffel: höchstens 24 Stunden
+/** Aufräumzeiten für diesen Raum (Kniffel länger als die übrigen Spiele). */
+export function lifetime(s) {
+  return s && s.game === "kniffel"
+    ? { emptyMs: KNIFFEL_EMPTY_CLEANUP_MS, maxMs: KNIFFEL_MAX_AGE_MS }
+    : { emptyMs: EMPTY_CLEANUP_MS, maxMs: MAX_AGE_MS };
+}
 const MAX_PLAYERS = 30;
 const MAX_MESSAGE_BYTES = 8 * 1024;
 const BOT_NAMES = ["Kalle", "Uschi", "Bernd", "Heike", "Jupp", "Gabi", "Rudi", "Moni"];
@@ -623,11 +634,12 @@ export class PartyRoom extends DurableObject {
     }
     if (this.dropImgs?.length) await this.ctx.storage.delete(this.dropImgs.splice(0));
     await this.ctx.storage.put("state", s);
-    const times = [s.createdAt + MAX_AGE_MS];
+    const { emptyMs, maxMs } = lifetime(s);
+    const times = [s.createdAt + maxMs];
     if (s.game === "maexchen" && s.mx?.botAt) times.push(s.mx.botAt);
     if (s.endsAt && (s.phase === "QUESTION" || s.phase === "WRITING" || s.phase === "PLAYING" || s.phase === "CHOOSE" || s.phase === "DRAW" || s.phase === "REVEAL" || s.phase === "PLAY")) times.push(s.endsAt + 150);
     if (s.game === "draw" && s.phase === "DRAW" && s.dr?.hintTimes?.length) times.push(s.dr.hintTimes[0] + 50);
-    if (s.emptySince) times.push(s.emptySince + EMPTY_CLEANUP_MS);
+    if (s.emptySince) times.push(s.emptySince + emptyMs);
     const next = Math.min(...times);
     if ((await this.ctx.storage.getAlarm()) !== next) await this.ctx.storage.setAlarm(next);
   }
@@ -635,7 +647,8 @@ export class PartyRoom extends DurableObject {
     const s = this.s;
     if (!s) return;
     const now = Date.now();
-    if (now >= s.createdAt + MAX_AGE_MS || (s.emptySince && now >= s.emptySince + EMPTY_CLEANUP_MS)) {
+    const { emptyMs, maxMs } = lifetime(s);
+    if (now >= s.createdAt + maxMs || (s.emptySince && now >= s.emptySince + emptyMs)) {
       await this.ctx.storage.deleteAll();
       this.s = null;
       for (const ws of this.ctx.getWebSockets()) {
