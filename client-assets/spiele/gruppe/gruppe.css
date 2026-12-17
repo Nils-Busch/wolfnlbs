@@ -712,3 +712,13 @@ button.kn-opt:disabled { opacity: .55; }
 .kn-push p { margin: 0; }
 .kn-push.on { color: var(--muted); }
 .kn-push.on::before { content: ""; display: inline-block; width: .55rem; height: .55rem; border-radius: 50%; background: var(--green); margin-right: .45rem; vertical-align: 1px; }
+
+/* Montagsmaler: Füll-Eimer neben den Strichstärken */
+.dr-widths .wd.fill { display: grid; place-items: center; color: var(--text); }
+.dr-widths .wd.fill svg { display: block; }
+
+/* Kniffel: Endstand mit komplettem Block */
+.kn-end .kn-final { margin: 1.6rem auto 0; max-width: min(100%, 860px); max-height: none; overflow-x: auto; }
+.kn-final .kn-sheet thead th:nth-child(2) { color: var(--accent); }
+.kn-final .kn-sheet tr.total td:nth-child(2) { color: var(--accent); font-size: 1.15em; }
+details.kn-final { margin-top: 1rem; }

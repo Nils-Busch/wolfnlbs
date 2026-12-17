@@ -79,3 +79,19 @@ test("Montagsmaler: jede Person zeichnet pro Runde einmal, dann Ende", () => {
   assert.equal(drawers.length, 6);
   for (const id of ["p0", "p1", "p2"]) assert.equal(drawers.filter((x) => x === id).length, 2);
 });
+
+test("Montagsmaler: Füll-Eimer", () => {
+  const r = started();
+  r.drChoose(0);
+  const d = r.s.dr.drawer;
+  const rev = r.s.dr.rev;
+  const f = r.drInk(d, { sid: "f1", c: "#179e5e", f: 1, pts: [500, 900], rev });
+  assert.deepEqual(f, { sid: "f1", c: "#179e5e", w: 0, f: 1, pts: [500, 749], rev }, "ein Punkt, im Bild begrenzt");
+  assert.equal(r.s.dr.strokes.at(-1).f, 1);
+  assert.throws(() => r.drInk(d, { sid: "f2", c: "#123456", f: 1, pts: [1, 1], rev }), /Füllen/);
+  assert.throws(() => r.drInk(d, { sid: "f3", c: "#179e5e", f: 1, pts: [1, 1, 2, 2], rev }), /Füllen/);
+  for (let i = 0; i < 39; i++) r.drInk(d, { sid: `g${i}`, c: "#ffffff", f: 1, pts: [i, i], rev });
+  assert.throws(() => r.drInk(d, { sid: "zu", c: "#e23b3b", f: 1, pts: [5, 5], rev }), /Genug gefüllt/);
+  const other = Object.keys(r.s.players).find((id) => id !== d);
+  assert.throws(() => r.drInk(other, { sid: "x", c: "#179e5e", f: 1, pts: [1, 1], rev }), /zeichnest/);
+});

@@ -157,7 +157,8 @@ Wer sein Handy neu lädt, landet wieder auf seinem Platz.
   - **Kniffel** – reihum würfelt die Person, die dran ist, am eigenen Handy (bis zu drei Würfe,
     Würfel antippen = festhalten) und trägt in eines der 13 Felder ein. Der Bildschirm zeigt die
     Würfel groß und den Block aller. Bonus 35 ab 63 Punkten oben. „Zug überspringen“ trägt für
-    abwesende Personen den besten freien Wert ein.
+    abwesende Personen den besten freien Wert ein. Am Ende zeigen Bildschirm und Handys neben dem
+    Treppchen noch einmal den kompletten Block aller (mit Summe oben, Summe unten und Gesamt).
     - **Raum-Lebensdauer:** Kniffel-Räume bleiben 24 Stunden bestehen, auch wenn zwischendurch
       niemand verbunden ist (übrige Gruppenspiele: 1 Stunde leer, höchstens 24 Stunden). Die Werte
       stehen oben in `worker/src/spiele/partyRoom.js` (`KNIFFEL_EMPTY_CLEANUP_MS`, `KNIFFEL_MAX_AGE_MS`).
@@ -173,10 +174,12 @@ Wer sein Handy neu lädt, landet wieder auf seinem Platz.
     spielt selbst mit und leitet das Spiel (Start, Deckelzahl, Entfernen, Zug überspringen).
     Würfel verdeckt, Becher antippen zum heimlichen Schauen, ansagen, glauben oder aufdecken.
     Auf der lokalen Mäxchen-Seite gibt es dafür den Knopf „Online spielen“.
-  - **Montagsmaler** – eine Person zeichnet am Handy (Farben, Stiftgrößen, Radierer, Rückgängig),
+  - **Montagsmaler** – eine Person zeichnet am Handy (Farben, Stiftgrößen, Radierer, Füll-Eimer,
+    Rückgängig),
     alle anderen sehen die Zeichnung live und raten. Schnelles Raten bringt mehr Punkte, die
     zeichnende Person bekommt Punkte für jede richtige Antwort, nach der Hälfte der Zeit
-    erscheinen Buchstaben als Tipp. Ein Fernseher ist optional („Zusätzlich auf einem Fernseher zeigen“).
+    erscheinen Buchstaben als Tipp. Der Füll-Eimer füllt die angetippte Fläche in der gewählten
+    Farbe (höchstens 40 Füllungen pro Bild; jedes Gerät füllt selbst). Ein Fernseher ist optional („Zusätzlich auf einem Fernseher zeigen“).
   - **Agentenrunde** (Team Rot gegen Team Blau, ab 4 Personen) – 25 Wörter liegen aus. Je Team
     sieht eine Person (Funker, wechselt jede Partie) am Handy, welche Karten zum eigenen Team
     gehören, und gibt einen Hinweis aus **einem Wort plus Zahl**. Das Team tippt Karten an: einmal

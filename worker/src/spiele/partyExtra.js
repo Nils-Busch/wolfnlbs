@@ -59,6 +59,7 @@ export const DR_WIDTHS = [6, 14, 30, 60];
 const DR_CHOOSE_MS = 15000;
 const DR_REVEAL_MS = 7000;
 const DR_MAX_POINTS = 60000;
+const DR_MAX_FILLS = 40; // jedes Füllen kostet beim Neuzeichnen etwas Rechenzeit
 
 const normWord = (t) =>
   String(t || "")
@@ -428,11 +429,20 @@ export const extraMethods = {
       widths: DR_WIDTHS,
     };
   },
-  drInk(pid, { sid, c, w, pts, rev }) {
+  drInk(pid, { sid, c, w, pts, rev, f }) {
     const s = this.s;
     const dr = s.dr;
     if (s.game !== "draw" || s.phase !== "DRAW" || dr.drawer !== pid) throw new Error("Du zeichnest gerade nicht.");
     if (rev !== dr.rev) return null;
+    // Füll-Eimer: ein Punkt, die Fläche füllt jedes Gerät selbst
+    if (f) {
+      if (!DR_COLORS.includes(c) || !Array.isArray(pts) || pts.length !== 2) throw new Error("Ungültiges Füllen.");
+      if (dr.strokes.filter((st) => st.f).length >= DR_MAX_FILLS) throw new Error("Genug gefüllt – lösch etwas.");
+      const p = pts.map((n, i) => Math.max(0, Math.min(i ? 749 : 999, Math.round(Number(n) || 0))));
+      const id = String(sid || "").slice(0, 24);
+      dr.strokes.push({ sid: id, c, w: 0, f: 1, p });
+      return { sid: id, c, w: 0, f: 1, pts: p, rev };
+    }
     if (!DR_COLORS.includes(c) || !DR_WIDTHS.includes(w)) throw new Error("Ungültiger Stift.");
     if (!Array.isArray(pts) || pts.length % 2 || pts.length > 600) throw new Error("Ungültige Linie.");
     const clean = pts.map((n) => Math.max(0, Math.min(1000, Math.round(Number(n) || 0))));

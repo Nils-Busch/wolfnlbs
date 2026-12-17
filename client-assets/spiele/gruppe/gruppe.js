@@ -138,7 +138,7 @@
   }
   const clock = { off: 0, sync(n) { if (n) this.off = n - Date.now(); }, left(t) { return t ? Math.max(0, t - (Date.now() + this.off)) : 0; } };
 
-  const G = { mode: null, code: null, sock: null, s: null, connected: false, tick: null, typing: null, lastPhaseKey: '', ink: { rev: -1, strokes: [] }, pen: { c: '#16201b', w: 14 } };
+  const G = { mode: null, code: null, sock: null, s: null, connected: false, tick: null, typing: null, lastPhaseKey: '', ink: { rev: -1, strokes: [] }, pen: { c: '#16201b', w: 14, fill: false } };
 
   async function act(event, payload) {
     const r = await G.sock.emit(event, payload);
@@ -401,11 +401,12 @@
       if (cv.dataset.loaded === '1') continue;
       cv.dataset.loaded = '1';
       if (!G.gal[i]) { const r = await G.sock.emit('galleryItem', { i: +i }); if (!r.ok) continue; G.gal[i] = r; }
-      const ctx = ctxOf(cv);
-      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 400, 300);
-      ctx.save(); ctx.scale(0.4, 0.4);
-      for (const st of G.gal[i].strokes) paintStroke(ctx, st);
-      ctx.restore();
+      const full = document.createElement('canvas');
+      full.width = W; full.height = H;
+      const fctx = ctxOf(full);
+      fctx.fillStyle = '#fff'; fctx.fillRect(0, 0, W, H);
+      for (const st of G.gal[i].strokes) paintStroke(fctx, st);
+      cv.getContext('2d').drawImage(full, 0, 0, 400, 300);
     }
   }
   function galleryDownload(i) {
@@ -488,7 +489,7 @@
         body = knResumeHtml(s);
         foot = `<button class="big" data-host="resumeGo" ${knCanGo(s) ? '' : 'disabled'}>Weiterspielen</button>`;
       } else if (s.phase === 'END') {
-        body = `<div class="gp-end"><h2>Endstand</h2>${podium(sortScore(s).map((p) => ({ name: p.name, score: p.score })))}</div>`;
+        body = `<div class="gp-end kn-end"><h2>Endstand</h2>${podium(sortScore(s).map((p) => ({ name: p.name, score: p.score })))}<div class="kn-sheet-wrap kn-final">${knFinal(s)}</div></div>`;
         foot = `<button data-host="restart">Nochmal spielen</button>`;
       }
     } else if (s.game === 'maexchen') {
@@ -661,15 +662,23 @@
     };
     const row = (c) => `<tr><th>${esc(c.name)}${KN_HINT[c.key] ? `<small>${KN_HINT[c.key]}</small>` : ''}</th>${order.map((id) => cell(id, c)).join('')}</tr>`;
     return `<table class="kn-sheet">
-        <thead><tr><th>Runde ${s.round} / 13</th>${order.map((id) => `<th class="${id === kn.current ? 'cur' : ''} ${P[id].away ? 'away' : ''}">${av(P[id])}<span>${esc(P[id].name)}</span>${P[id].away ? '<small>fehlt</small>' : ''}</th>`).join('')}</tr></thead>
+        <thead><tr><th>${s.phase === 'END' ? 'Ergebnis' : `Runde ${s.round} / 13`}</th>${order.map((id) => `<th class="${id === kn.current ? 'cur' : ''} ${P[id].away ? 'away' : ''}">${av(P[id])}<span>${esc(P[id].name)}</span>${P[id].away ? '<small>fehlt</small>' : ''}</th>`).join('')}</tr></thead>
         <tbody>
           <tr class="sec"><th colspan="${order.length + 1}">Oben</th></tr>
           ${s.cats.slice(0, 6).map(row).join('')}
           <tr class="sub"><th>Bonus <small>ab 63</small></th>${order.map((id) => { const t = kn.totals[id]; return `<td class="${id === kn.current ? 'cur' : ''}">${t.bonus ? '<em>+35</em>' : `<span class="prog" title="${t.upper} von 63"><i style="width:${Math.min(100, (t.upper / 63) * 100)}%"></i></span>`}</td>`; }).join('')}</tr>
           <tr class="sec"><th colspan="${order.length + 1}">Unten</th></tr>
           ${s.cats.slice(6).map(row).join('')}
+          ${s.phase === 'END' ? `<tr class="sub"><th>Summe oben</th>${order.map((id) => `<td>${kn.totals[id].upper + kn.totals[id].bonus}</td>`).join('')}</tr><tr class="sub"><th>Summe unten</th>${order.map((id) => `<td>${kn.totals[id].lower}</td>`).join('')}</tr>` : ''}
           <tr class="total"><th>Gesamt</th>${order.map((id) => `<td class="${id === kn.current ? 'cur' : ''}">${kn.totals[id].total}</td>`).join('')}</tr>
         </tbody></table>`;
+  }
+  // Spielende: kompletter Block, Plätze von links nach rechts, nichts mehr hervorgehoben
+  function knFinal(s) {
+    if (!s.kn) return '';
+    const kn = s.kn;
+    const order = [...kn.order].sort((a, b) => kn.totals[b].total - kn.totals[a].total);
+    return knSheetTable({ ...s, kn: { ...kn, order, current: null, last: null, options: {} } });
   }
   function knRank(s) {
     const kn = s.kn;
@@ -891,7 +900,8 @@
           ${canvasHtml('cv-me', 'can-draw')}
           <div class="dr-tools" role="toolbar" aria-label="Stift">
             <div class="dr-colors">${dr.colors.map((c) => `<button class="sw ${G.pen.c === c ? 'on' : ''} ${c === '#ffffff' ? 'eraser' : ''}" data-pen-c="${c}" style="--c:${c}" aria-label="${c === '#ffffff' ? 'Radiergummi' : 'Farbe'}">${c === '#ffffff' ? '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 15l8-8 6 6-5 5H8z" fill="#e0457b"/><path d="M8 18h12" stroke="#16201b" stroke-width="2" stroke-linecap="round"/></svg>' : ''}</button>`).join('')}</div>
-            <div class="dr-widths">${dr.widths.map((w) => `<button class="wd ${G.pen.w === w ? 'on' : ''}" data-pen-w="${w}" aria-label="Strichstärke ${w}"><i style="--s:${Math.max(4, w / 2.2)}px"></i></button>`).join('')}
+            <div class="dr-widths">${dr.widths.map((w) => `<button class="wd ${G.pen.w === w && !G.pen.fill ? 'on' : ''}" data-pen-w="${w}" aria-label="Strichstärke ${w}"><i style="--s:${Math.max(4, w / 2.2)}px"></i></button>`).join('')}
+              <button class="wd fill ${G.pen.fill ? 'on' : ''}" data-pen-fill aria-label="Füllen" title="Füllen: Fläche antippen" aria-pressed="${G.pen.fill}"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 11l6-6 7 7-6 6a2 2 0 0 1-2.8 0L5 13.8a2 2 0 0 1 0-2.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 11h10" stroke="currentColor" stroke-width="2"/><path d="M20 15c0 0 2 2.4 2 3.6a2 2 0 0 1-4 0c0-1.2 2-3.6 2-3.6z" fill="var(--c, currentColor)" style="--c:${G.pen.c}"/></svg></button>
               <button class="ghost" data-undo aria-label="Rückgängig">↶</button><button class="ghost" data-clear aria-label="Alles löschen"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg></button></div>
           </div>
           <p class="muted small center">${dr.guessed.length} von ${s.players.length - 1} haben es erraten</p></div>`;
@@ -914,6 +924,7 @@
   function ctxOf(cv) { const c = cv.getContext('2d'); c.lineCap = 'round'; c.lineJoin = 'round'; return c; }
   function paintStroke(ctx, st, from = 0) {
     const p = st.p;
+    if (st.f) { if (!from) floodFill(ctx, p[0], p[1], st.c); return; }
     if (p.length < 2) return;
     ctx.strokeStyle = st.c;
     ctx.fillStyle = st.c;
@@ -924,6 +935,46 @@
     ctx.moveTo(p[start], p[start + 1]);
     for (let i = start + 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]);
     ctx.stroke();
+  }
+  // Füll-Eimer: zusammenhängende Fläche ähnlicher Farbe füllen (Scanline), dann
+  // 1 Pixel Rand dazu, damit keine hellen Säume an den Linien bleiben.
+  function floodFill(ctx, x0, y0, hex) {
+    const cv = ctx.canvas, w = Math.min(cv.width, W), h = Math.min(cv.height, H);
+    x0 = Math.max(0, Math.min(w - 1, Math.round(x0)));
+    y0 = Math.max(0, Math.min(h - 1, Math.round(y0)));
+    const img = ctx.getImageData(0, 0, w, h);
+    const d = img.data;
+    const k0 = (y0 * w + x0) * 4;
+    const tr = d[k0], tg = d[k0 + 1], tb = d[k0 + 2];
+    const n = parseInt(hex.slice(1), 16), fr = n >> 16, fg = (n >> 8) & 255, fb = n & 255;
+    if (Math.abs(tr - fr) + Math.abs(tg - fg) + Math.abs(tb - fb) < 12) return;
+    const near = (q) => { const k = q * 4; return Math.abs(d[k] - tr) + Math.abs(d[k + 1] - tg) + Math.abs(d[k + 2] - tb) <= 110; };
+    const mask = new Uint8Array(w * h);
+    const stack = [y0 * w + x0];
+    while (stack.length) {
+      let q = stack.pop();
+      if (mask[q]) continue;
+      const y = (q / w) | 0;
+      let x = q - y * w;
+      while (x > 0 && !mask[q - 1] && near(q - 1)) { x--; q--; }
+      let up = false, down = false;
+      for (; x < w && !mask[q] && near(q); x++, q++) {
+        mask[q] = 1;
+        if (y > 0) { const u = q - w; if (!mask[u] && near(u)) { if (!up) { stack.push(u); up = true; } } else up = false; }
+        if (y < h - 1) { const v = q + w; if (!mask[v] && near(v)) { if (!down) { stack.push(v); down = true; } } else down = false; }
+      }
+    }
+    const paint = (q) => { const k = q * 4; d[k] = fr; d[k + 1] = fg; d[k + 2] = fb; d[k + 3] = 255; };
+    for (let q = 0; q < w * h; q++) {
+      if (mask[q] !== 1) continue;
+      paint(q);
+      const x = q % w;
+      if (x > 0 && !mask[q - 1]) { mask[q - 1] = 2; paint(q - 1); }
+      if (x < w - 1 && !mask[q + 1]) { mask[q + 1] = 2; paint(q + 1); }
+      if (q >= w && !mask[q - w]) { mask[q - w] = 2; paint(q - w); }
+      if (q < w * h - w && !mask[q + w]) { mask[q + w] = 2; paint(q + w); }
+    }
+    ctx.putImageData(img, 0, 0);
   }
   function redrawAll() {
     document.querySelectorAll('.dr-canvas').forEach((cv) => {
@@ -939,7 +990,7 @@
     let st = G.ink.strokes[G.ink.strokes.length - 1];
     let from = 0;
     if (st && st.sid === p.sid) { from = st.p.length; st.p.push(...p.pts); }
-    else { st = { sid: p.sid, c: p.c, w: p.w, p: p.pts.slice() }; G.ink.strokes.push(st); }
+    else { st = { sid: p.sid, c: p.c, w: p.w, p: p.pts.slice(), ...(p.f ? { f: 1 } : {}) }; G.ink.strokes.push(st); }
     document.querySelectorAll('.dr-canvas').forEach((cv) => paintStroke(ctxOf(cv), st, from));
   }
   async function inkSync(s) {
@@ -975,6 +1026,14 @@
       e.preventDefault();
       try { cv.setPointerCapture(e.pointerId); } catch {}
       const [x, y] = pos(e);
+      if (G.pen.fill) {
+        // Füllen: ein Tipp, sofort hier malen und an alle schicken
+        const st = { sid: `${Date.now().toString(36)}${++pen.n}`, c: G.pen.c, w: 0, f: 1, p: [x, y] };
+        G.ink.strokes.push(st);
+        document.querySelectorAll('.dr-canvas').forEach((c) => paintStroke(ctxOf(c), st));
+        G.sock.emit('ink', { sid: st.sid, c: st.c, w: 0, f: 1, pts: [x, y], rev: G.ink.rev }).then((r) => { if (r && !r.ok) toast(r.error || 'Füllen ging nicht.'); });
+        return;
+      }
       pen.st = { sid: `${Date.now().toString(36)}${++pen.n}`, c: G.pen.c, w: G.pen.w, p: [x, y] };
       G.ink.strokes.push(pen.st);
       pen.buf = [x, y];
@@ -1291,7 +1350,8 @@
     } else if (s.game === 'wwe') {
       body = wwePhone(s);
     } else if (s.game === 'kniffel') {
-      body = s.phase === 'PLAYING' ? knPhone(s) : s.phase === 'PAUSED' ? knPausedHtml(s, s.me.host) : s.phase === 'RESUME' ? knResumeHtml(s) : endPhone(sortScore(s));
+      body = s.phase === 'PLAYING' ? knPhone(s) : s.phase === 'PAUSED' ? knPausedHtml(s, s.me.host) : s.phase === 'RESUME' ? knResumeHtml(s)
+        : endPhone(sortScore(s)) + `<details class="kn-all kn-final" open data-k="knfinal"><summary>Alle Ergebnisse</summary><div class="kn-sheet-wrap">${knFinal(s)}</div></details>`;
       if (s.me.host && s.phase === 'RESUME') body += `<button class="big sh-next" data-host="resumeGo" ${knCanGo(s) ? '' : 'disabled'}>Weiterspielen</button>`;
       // Hinweis, wenn man an die Reihe kommt
       if (s.phase === 'PLAYING' && s.kn.current === s.me.id && prev?.kn && prev.kn.current !== s.me.id) { vibrate([60, 60, 60]); toast('Du bist dran!'); }
@@ -1555,7 +1615,8 @@
     // Montagsmaler
     app.querySelectorAll('[data-choose]').forEach((b) => (b.onclick = () => { app.querySelectorAll('[data-choose]').forEach((x) => (x.disabled = true)); act('choose', { index: +b.dataset.choose }); }));
     app.querySelectorAll('[data-pen-c]').forEach((b) => (b.onclick = () => { G.pen.c = b.dataset.penC; if (G.pen.c === '#ffffff' && G.pen.w < 30) G.pen.w = 30; renderPlayer(G.s); }));
-    app.querySelectorAll('[data-pen-w]').forEach((b) => (b.onclick = () => { G.pen.w = +b.dataset.penW; renderPlayer(G.s); }));
+    app.querySelectorAll('[data-pen-w]').forEach((b) => (b.onclick = () => { G.pen.w = +b.dataset.penW; G.pen.fill = false; renderPlayer(G.s); }));
+    app.querySelectorAll('[data-pen-fill]').forEach((b) => (b.onclick = () => { G.pen.fill = !G.pen.fill; renderPlayer(G.s); }));
     const ub = app.querySelector('[data-undo]');
     if (ub) ub.onclick = () => { flushInk(); act('undo'); };
     const cb = app.querySelector('[data-clear]');
