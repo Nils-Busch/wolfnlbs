@@ -53,7 +53,7 @@ function client(code) {
     const m = JSON.parse(e.data);
     if (m.t === "res") { pending.get(m.id)?.(m.res); pending.delete(m.id); }
     else if (m.event === "state") c.state = m.payload;
-    else if (m.t === "evt") (c.events ||= []).push(m.event);
+    else if (m.t === "evt") { (c.events ||= []).push(m.event); (c.evts ||= []).push(m); }
   };
   c.emit = (event, payload = {}) => new Promise((resolve) => { const id = ++seq; pending.set(id, resolve); ws.send(JSON.stringify({ id, event, payload })); });
   return c;
@@ -240,9 +240,18 @@ try {
   await sleep(200);
   for (let i = 0; i < 2; i++) await knZug([anna2]);
   anna2.state.kn.current === anna2.state.me.id ? ok("fehlender Ben wird übersprungen") : bad("Ben nicht übersprungen");
-  const jb = await ben2.emit("join", { name: "ben" });
+  // Gast-Platz per Namen: nur mit Erlaubnis der Spielleitung
+  const jbAsk = await ben2.emit("join", { name: "ben" });
   await sleep(200);
-  jb.ok && !anna2.state.players.find((p) => p.name === "Ben").away ? ok("Ben steigt per Namen wieder ein") : bad("Ben wieder einsteigen");
+  const claim = anna2.state.claims?.[0];
+  jbAsk.ok && jbAsk.pending && claim?.seat === "Ben" ? ok("Ben fragt per Namen an, die Spielleitung sieht die Anfrage") : bad("Platz-Anfrage fehlt");
+  (await ben2.emit("roll")).ok ? bad("Ben spielt ohne Erlaubnis") : ok("vor der Erlaubnis kein Zugriff");
+  (await anna2.emit("claimAnswer", { id: claim?.id, ok: true })).ok ? ok("Spielleitung erlaubt") : bad("Erlauben");
+  await sleep(200);
+  const granted = ben2.evts?.find((m) => m.event === "claim")?.payload;
+  const jb = await ben2.emit("join", { token: granted?.token });
+  await sleep(200);
+  jb.ok && granted?.ok && !anna2.state.players.find((p) => p.name === "Ben").away ? ok("Ben steigt per Namen wieder ein") : bad("Ben wieder einsteigen");
   anna2.ws.close(); ben2.ws.close();
 
   // Teamspiele: Agentenrunde mit 4 Personen – Hinweis geben, Karte markieren und aufdecken

@@ -154,6 +154,15 @@ Wer sein Handy neu lädt, landet wieder auf seinem Platz.
     „Stopp!“ verkürzt auf 10 Sekunden. Antworten mit falschem Anfangsbuchstaben zählen
     automatisch nicht, Unsinn wird am Handy angezweifelt (ab der Hälfte der Stimmen ungültig).
     Punkte: 20 als Einzige, 10 eigene Idee, 5 doppelt.
+  - **Plätze schützen** (Gruppenspiele, Kniffel, Quiz, WoWölfe, Duelle) – beim Verbinden gibt der
+    Worker dem Spielraum die Konto-ID aus dem Anmelde-Cookie mit (`worker/src/konto/roomUser.js`,
+    Header `X-VH-Room-User`; ein mitgeschickter Header vom Gerät wird verworfen).
+    - **Mit Konto:** gleiches Konto = gleicher Platz, auch vom neuen Gerät. Den Namen eines
+      Konto-Platzes kann niemand anderes übernehmen. Pausiertes Kniffel merkt sich die Konto-ID mit.
+    - **Gäste:** zurück mit dem Schlüssel im Browser. Wer den Namen eines nicht verbundenen
+      Gast-Platzes eintippt, wartet auf „Erlauben“ der Spielleitung; danach gilt nur das neue Gerät.
+    - **Duelle:** 60 Sekunden Gnadenfrist (`DUEL_GRACE_MS` in `duelRoom.js`), zurück mit dem
+      Platz-Schlüssel des Tabs (auch nach Neuladen) oder demselben Konto. „Zur Lobby“ beendet sofort.
   - **Reaktionen** (alle Gruppenspiele) – runder Knopf unten rechts am Handy: 8 Emojis steigen bei
     allen über den Bildschirm, bei Kniffel und Mäxchen gibt es zusätzlich Schnellsätze („Glückwurf!“,
     „Bin gleich da“ …) als Sprechblase. Kein freier Text; nichts wird gespeichert. Auswahl und Bremse

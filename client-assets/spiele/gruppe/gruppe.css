@@ -768,3 +768,15 @@ body.gp-reacting #app.gp-player { padding-bottom: 88px; }
   @keyframes gp-fly-calm { 0%, 100% { opacity: 0; } 15%, 75% { opacity: 1; } }
   .gp-say, .gp-tray-pop, .gp-tray button.sent { animation: none; }
 }
+
+/* ---------- Plätze übernehmen ---------- */
+.gp-claim-wait { text-align: center; display: grid; justify-items: center; gap: .4rem; }
+.gp-claim-av .gp-av { width: 64px; height: 64px; font-size: 1.4rem; animation: gp-claim-pulse 1.6s ease-in-out infinite; }
+@keyframes gp-claim-pulse { 50% { box-shadow: 0 0 0 10px rgba(242, 183, 5, .25), inset 0 -3px 0 rgba(0, 0, 0, .18); } }
+.gp-claims { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 95; display: grid; gap: .5rem; width: min(440px, calc(100vw - 24px)); }
+.gp-claim { display: grid; grid-template-columns: auto 1fr; gap: .4rem .8rem; align-items: center; background: #f3f1e8; color: #16201b; border-radius: 18px; padding: .8rem .9rem; box-shadow: 0 14px 40px rgba(0, 0, 0, .45); animation: gp-say-in .35s var(--ease-hop, ease-out) both; }
+.gp-claim p { margin: 0; line-height: 1.35; }
+.gp-claim small { display: block; color: #56625b; margin-top: .15rem; }
+.gp-claim .row { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: .5rem; }
+.gp-claim .ghost { color: #16201b; box-shadow: inset 0 0 0 1px rgba(22, 32, 27, .25); background: transparent; }
+@media (prefers-reduced-motion: reduce) { .gp-claim-av .gp-av, .gp-claim { animation: none; } }

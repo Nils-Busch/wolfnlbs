@@ -13,6 +13,7 @@
 //   GET  /rooms/:code           Gibt es den Raum?
 //   GET  /rooms/:code/ws        WebSocket für Bildschirm und Handys (ohne Konto)
 
+import { withRoomUser } from "../konto/roomUser.js";
 import { fail, intId, json, securityHeaders, rejectNonJsonWrites, bodyReader, handleErrors } from "../konto/http.js";
 import { getUser, hasPerm, randomToken } from "../konto/auth.js";
 import { ensureQuizSchema, normalizeQuiz, loadQuiz, LIMITS } from "./store.js";
@@ -34,7 +35,7 @@ export async function handleQuiz(request, env, path) {
     const code = decodeURIComponent(wsMatch[1]).toUpperCase();
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return json({ error: "WebSocket erwartet." }, 426);
     if (!isValidRoomCode(code)) return json({ error: "Ungültiger Raum-Code." }, 404);
-    return roomStub(env, code).fetch(request);
+    return roomStub(env, code).fetch(await withRoomUser(request, env));
   }
   const infoMatch = path.match(/^\/rooms\/([^/]+)$/);
   if (infoMatch && request.method === "GET") {

@@ -2,6 +2,7 @@
 // Cloudflare-Projekt übernommen, nur die Pfade laufen jetzt unter /api/woelfe/*,
 // weil sich der Worker die Domain mit Spielegalerie und Tischtennis-Turnier teilt.
 
+import { withRoomUser } from "../konto/roomUser.js";
 import { generateRoomCode, isValidRoomCode } from "./roomCode.js";
 
 export { GameRoom } from "./gameRoom.js";
@@ -51,7 +52,7 @@ export async function handleWoelfe(request, env, path) {
     if (!isValidRoomCode(code)) {
       return json({ ok: false, error: "Ungültiger Raum-Code." }, 404);
     }
-    return roomStub(env, code).fetch(request);
+    return roomStub(env, code).fetch(await withRoomUser(request, env));
   }
 
   return json({ ok: false, error: "Nicht gefunden." }, 404);

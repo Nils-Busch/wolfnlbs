@@ -1,13 +1,17 @@
 // Ein Durable Object = ein Duell-Raum (Tic-Tac-Toe, Vier gewinnt, Reversi, Käsekästchen, Gomoku).
 // Nach dem Vorbild von "WoWölfe": WebSocket-Hibernation, Zustand im Storage,
-// Aufräum-Alarm nach einer Stunde Leerstand. Anders als bei Werwolf gibt es hier
-// keinen Reconnect-Token – verlässt eine Seite den Raum, ist die Partie vorbei
-// (genau wie im ursprünglichen ws-Server).
+// Aufräum-Alarm nach einer Stunde Leerstand.
+// Gnadenfrist: Bricht eine Verbindung ab, bleibt der Platz 60 Sekunden frei.
+// Zurück kommt nur, wer den Platz-Schlüssel dieses Geräts hat oder mit
+// demselben Konto angemeldet ist. Danach (oder bei „Zur Lobby“) ist die Partie vorbei.
 
 import { DurableObject } from "cloudflare:workers";
 import { games, isOver } from "./rules.js";
+import { roomUser } from "../konto/roomUser.js";
 
 const ROOM_CLEANUP_MS = 60 * 60 * 1000;
+export const DUEL_GRACE_MS = 60 * 1000;
+const newKey = () => [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, "0")).join("");
 const MAX_MESSAGE_BYTES = 4096;
 
 export class DuelRoom extends DurableObject {
@@ -17,6 +21,8 @@ export class DuelRoom extends DurableObject {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
     ctx.blockConcurrencyWhile(async () => {
       this.room = (await ctx.storage.get("room")) || null;
+      // Räume von vor der Gnadenfrist: Plätze nachtragen
+      if (this.room && !this.room.seats) this.room.seats = [0, 1].map((i) => (i < (this.room.playerCount || 0) ? { key: newKey(), uid: null, away: false, awaySince: null } : null));
     });
   }
 
@@ -31,7 +37,7 @@ export class DuelRoom extends DurableObject {
       starter: 0,
       state: null,
       rematch: [false, false],
-      playerCount: 0,
+      seats: [null, null],
       emptySince: Date.now(),
     };
     await this.persist();
@@ -39,7 +45,7 @@ export class DuelRoom extends DurableObject {
   }
 
   async exists() {
-    return this.room ? { exists: true, game: this.room.game, full: this.room.playerCount >= 2 } : { exists: false };
+    return this.room ? { exists: true, game: this.room.game, full: this.room.seats.every(Boolean) } : { exists: false };
   }
 
   openSockets() {
@@ -67,7 +73,7 @@ export class DuelRoom extends DurableObject {
     for (const ws of this.openSockets()) {
       const { idx } = this.attachment(ws);
       if (idx === 0 || idx === 1) {
-        this.send(ws, { type: "state", state: room.state, names: room.names, wins: room.wins, you: idx, code: room.code });
+        this.send(ws, { type: "state", state: room.state, names: room.names, wins: room.wins, you: idx, code: room.code, key: room.seats[idx]?.key, away: room.seats[1 - idx]?.away || false });
       }
     }
   }
@@ -75,26 +81,30 @@ export class DuelRoom extends DurableObject {
   async persist() {
     const room = this.room;
     if (!room) return;
-    if (room.playerCount <= 0) {
-      if (!room.emptySince) room.emptySince = Date.now();
-    } else {
-      room.emptySince = null;
-    }
+    const taken = room.seats.filter(Boolean);
+    if (!taken.length) room.emptySince = room.emptySince || Date.now();
+    else room.emptySince = null;
     await this.ctx.storage.put("room", room);
-    if (room.emptySince) {
-      await this.ctx.storage.setAlarm(room.emptySince + ROOM_CLEANUP_MS);
-    } else {
-      await this.ctx.storage.deleteAlarm();
-    }
+    const due = [];
+    if (room.emptySince) due.push(room.emptySince + ROOM_CLEANUP_MS);
+    for (const st of taken) if (st.away) due.push(st.awaySince + DUEL_GRACE_MS);
+    if (due.length) await this.ctx.storage.setAlarm(Math.min(...due));
+    else await this.ctx.storage.deleteAlarm();
   }
 
   async alarm() {
     const room = this.room;
     if (!room) return;
-    if (room.playerCount <= 0 && room.emptySince && Date.now() - room.emptySince >= ROOM_CLEANUP_MS) {
+    const now = Date.now();
+    const gone = room.seats.some((st) => st && st.away && now - st.awaySince >= DUEL_GRACE_MS);
+    const empty = !room.seats.some(Boolean) && room.emptySince && now - room.emptySince >= ROOM_CLEANUP_MS;
+    if (gone || empty) {
+      if (gone) for (const ws of this.openSockets()) this.send(ws, { type: "opponent_left" });
       await this.ctx.storage.deleteAll();
       this.room = null;
+      return;
     }
+    await this.persist();
   }
 
   async fetch(request) {
@@ -104,7 +114,8 @@ export class DuelRoom extends DurableObject {
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ idx: null });
+    const u = roomUser(request);
+    server.serializeAttachment({ idx: null, uid: u ? u.id : null });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -122,6 +133,11 @@ export class DuelRoom extends DurableObject {
     } catch (err) {
       this.send(ws, { type: "error", message: err?.message || "Unbekannter Fehler." });
     }
+    if (this.ended) {
+      this.ended = false;
+      await this.ctx.storage.deleteAll();
+      return;
+    }
     await this.persist();
   }
 
@@ -138,16 +154,38 @@ export class DuelRoom extends DurableObject {
     switch (msg.type) {
       case "hello": {
         if (idx !== null) return; // schon beigetreten
-        if (room.playerCount >= 2) return this.send(ws, { type: "error", message: "Der Raum ist schon voll." });
-        const slot = room.playerCount; // 0 = erste Person (hat den Raum erstellt), 1 = zweite
-        room.names[slot] = String(msg.name || "").trim().slice(0, 16) || `Spieler ${slot + 1}`;
-        room.playerCount++;
-        ws.serializeAttachment({ idx: slot });
-        if (room.playerCount === 2 && !room.state) {
-          room.state = games[room.game].init(room.starter);
+        const { uid } = this.attachment(ws);
+        const key = typeof msg.key === "string" ? msg.key : "";
+        // Rückkehr innerhalb der Gnadenfrist: Schlüssel dieses Geräts oder gleiches Konto
+        const back = room.seats.findIndex((st) => st && st.away && ((key && st.key === key) || (uid && st.uid === uid)));
+        if (back !== -1) {
+          const st = room.seats[back];
+          st.away = false;
+          st.awaySince = null;
+          if (uid && !st.uid) st.uid = uid;
+          ws.serializeAttachment({ idx: back, uid });
+          if (room.state) this.broadcastState();
+          else this.send(ws, { type: "waiting", code: room.code, you: back, key: st.key });
+          break;
         }
-        if (room.playerCount === 2) this.broadcastState();
-        else this.send(ws, { type: "waiting", code: room.code, you: slot });
+        const slot = room.seats.findIndex((st) => !st);
+        if (slot === -1) return this.send(ws, { type: "error", message: room.seats.some((st) => st.away) ? "Der Raum ist voll – hier wartet gerade jemand darauf, dass sein Gegner zurückkommt." : "Der Raum ist schon voll." });
+        room.names[slot] = String(msg.name || "").trim().slice(0, 16) || `Spieler ${slot + 1}`;
+        room.seats[slot] = { key: newKey(), uid: uid || null, away: false, awaySince: null };
+        ws.serializeAttachment({ idx: slot, uid });
+        const both = room.seats.every(Boolean);
+        if (both && !room.state) room.state = games[room.game].init(room.starter);
+        if (both) this.broadcastState();
+        else this.send(ws, { type: "waiting", code: room.code, you: slot, key: room.seats[slot].key });
+        break;
+      }
+
+      case "leave": {
+        // bewusst gegangen („Zur Lobby“): Partie sofort beenden
+        if (idx === null) return;
+        for (const other of this.openSockets()) if (other !== ws) this.send(other, { type: "opponent_left" });
+        this.room = null;
+        this.ended = true;
         break;
       }
 
@@ -163,7 +201,7 @@ export class DuelRoom extends DurableObject {
       }
 
       case "rematch": {
-        if (idx === null || !room.state || !isOver(room.state) || room.playerCount < 2) return;
+        if (idx === null || !room.state || !isOver(room.state) || !room.seats.every((st) => st && !st.away)) return;
         room.rematch[idx] = true;
         if (room.rematch[0] && room.rematch[1]) {
           room.rematch = [false, false];
@@ -191,13 +229,14 @@ export class DuelRoom extends DurableObject {
   async handleLeave(ws) {
     const room = this.room;
     const { idx } = this.attachment(ws);
-    if (!room || idx === null) return;
-    room.playerCount = Math.max(0, room.playerCount - 1);
+    if (!room || idx === null || !room.seats[idx]) return;
+    // noch ein anderes Fenster auf diesem Platz offen? Dann bleibt alles, wie es ist.
+    if (this.openSockets().some((o) => o !== ws && this.attachment(o).idx === idx)) return;
+    room.seats[idx].away = true;
+    room.seats[idx].awaySince = Date.now();
     for (const other of this.openSockets()) {
-      if (other !== ws) this.send(other, { type: "opponent_left" });
+      if (other !== ws) this.send(other, { type: "opponent_away", seconds: Math.round(DUEL_GRACE_MS / 1000) });
     }
-    // Wie beim ursprünglichen Server: sobald jemand geht, ist die Partie vorbei.
-    await this.ctx.storage.deleteAll();
-    this.room = null;
+    await this.persist();
   }
 }

@@ -88,6 +88,14 @@ const Versus = (() => {
     let code = null;
     let notice = null;        // beendet das Spiel (Gegner weg, Verbindung weg)
     let rematchSent = false;
+    // Gnadenfrist: Platz-Schlüssel dieses Geräts, um nach einem Abbruch zurückzukommen
+    let seatKey = null;
+    let retryUntil = 0;
+    let retryTimer = null;
+    const REJOIN = 'vs-rejoin';
+    const rejoinSave = () => { try { if (mode === 'online' && code && seatKey) sessionStorage.setItem(REJOIN, JSON.stringify({ game: cfg.game, code, key: seatKey, at: Date.now() })); } catch {} };
+    const rejoinDrop = () => { try { sessionStorage.removeItem(REJOIN); } catch {} };
+    const hello = (fallback) => () => send({ type: 'hello', name: myName(fallback), game: cfg.game, key: seatKey || undefined });
 
     function myName(fallback) {
       const n = nameInput.value.trim().slice(0, 16);
@@ -221,13 +229,26 @@ const Versus = (() => {
       sock.onclose = () => {
         if (ws !== sock) return; // bewusst geschlossen
         ws = null;
-        if (!notice) { notice = 'Verbindung zum Server getrennt.'; render(); }
+        if (notice) return;
+        // Verbindung weg: 60 Sekunden lang still neu verbinden, der Platz wartet
+        if (mode === 'online' && code && seatKey) {
+          if (!retryUntil) retryUntil = Date.now() + 60000;
+          if (Date.now() < retryUntil) {
+            $('vsHint').textContent = 'Verbindung weg – verbinde neu …';
+            clearTimeout(retryTimer);
+            retryTimer = setTimeout(() => connectTo(code, hello('Spieler')), 2000);
+            return;
+          }
+        }
+        rejoinDrop();
+        notice = 'Verbindung zum Server getrennt.'; render();
       };
     }
 
     function closeWs() {
       const s = ws;
       ws = null;
+      clearTimeout(retryTimer); retryUntil = 0;
       if (s) s.close();
     }
 
@@ -235,32 +256,40 @@ const Versus = (() => {
       switch (msg.type) {
         case 'waiting':
           you = msg.you; code = msg.code; state = null;
+          if (msg.key) seatKey = msg.key;
+          retryUntil = 0; rejoinSave();
           names = [myName('Spieler 1'), '…'];
           showGame(); render();
           break;
         case 'state':
           state = msg.state; names = msg.names; wins = msg.wins; you = msg.you; code = msg.code;
           rematchSent = false;
-          $('vsHint').textContent = '';
+          if (msg.key) seatKey = msg.key;
+          retryUntil = 0; rejoinSave();
+          $('vsHint').textContent = msg.away ? `${names[1 - you]} ist kurz weg – der Platz wartet bis zu 60 Sekunden.` : '';
           showGame(); render();
           break;
         case 'rematch_requested':
           $('vsHint').textContent = `${names[1 - you]} möchte nochmal spielen.`;
           break;
+        case 'opponent_away':
+          $('vsHint').textContent = `${names[1 - you]} ist kurz weg – der Platz wartet bis zu ${msg.seconds || 60} Sekunden.`;
+          break;
         case 'opponent_left':
+          rejoinDrop();
           notice = 'Dein Gegner hat das Spiel verlassen.';
           $('vsHint').textContent = '';
           closeWs(); render();
           break;
         case 'error':
-          closeWs(); reset(); showLobby(msg.message);
+          rejoinDrop(); closeWs(); reset(); showLobby(msg.message);
           break;
       }
     }
 
     function reset() {
       clearTimeout(cpuTimer); cpuTimer = null;
-      mode = null; you = null; state = null; code = null; notice = null; rematchSent = false;
+      mode = null; you = null; state = null; code = null; notice = null; rematchSent = false; seatKey = null;
       names = ['Spieler 1', 'Spieler 2']; wins = [0, 0]; starter = 0;
       $('vsHint').textContent = '';
     }
@@ -311,7 +340,7 @@ const Versus = (() => {
         });
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.error || 'Raum konnte nicht erstellt werden.');
-        connectTo(data.roomCode, () => send({ type: 'hello', name: myName('Spieler 1'), game: cfg.game }));
+        connectTo(data.roomCode, hello('Spieler 1'));
       } catch (err) {
         mode = null;
         showLobby(err.message || 'Verbindung zum Server fehlgeschlagen.');
@@ -333,7 +362,7 @@ const Versus = (() => {
         mode = null;
         return showLobby(err.message || 'Raum nicht gefunden.');
       }
-      connectTo(c, () => send({ type: 'hello', name: myName('Spieler 2'), game: cfg.game }));
+      connectTo(c, hello('Spieler 2'));
     };
     $('vsJoin').onclick = join;
     $('vsCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
@@ -353,6 +382,9 @@ const Versus = (() => {
     };
 
     $('vsLeave').onclick = () => {
+      // bewusst gehen: Partie sofort beenden statt 60 Sekunden warten zu lassen
+      send({ type: 'leave' });
+      rejoinDrop();
       closeWs();
       reset();
       if (location.search) history.replaceState(null, '', location.pathname);
@@ -371,7 +403,18 @@ const Versus = (() => {
       setTimeout(() => ($('vsCopy').textContent = 'Link kopieren'), 2000);
     };
 
-    showLobby();
+    // Seite neu geladen? Innerhalb der Gnadenfrist auf den alten Platz zurück
+    addEventListener('pagehide', rejoinSave);
+    let back = null;
+    try { back = JSON.parse(sessionStorage.getItem(REJOIN) || 'null'); } catch {}
+    if (back && back.game === cfg.game && Date.now() - back.at < 60000) {
+      mode = 'online'; code = back.code; seatKey = back.key;
+      showLobby('');
+      connectTo(back.code, hello('Spieler'));
+    } else {
+      rejoinDrop();
+      showLobby();
+    }
   }
 
   return { start };

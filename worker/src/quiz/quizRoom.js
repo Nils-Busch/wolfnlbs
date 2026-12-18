@@ -13,6 +13,7 @@
 // Wie beim Werwolf-Raum: WebSocket-Hibernation, kompletter Zustand nach jeder
 // Änderung im Storage, Timer über Alarms, Aufräumen nach 1 h ohne Verbindung.
 
+import { roomUser } from "../konto/roomUser.js";
 import { DurableObject } from "cloudflare:workers";
 import { makeId } from "../woelfe/ids.js";
 
@@ -68,6 +69,10 @@ export class QuizRoom extends DurableObject {
 
   sockets() {
     return this.ctx.getWebSockets().filter((ws) => ws.readyState === WebSocket.OPEN);
+  }
+  /** Anhang der Verbindung setzen – das angemeldete Konto bleibt erhalten. */
+  setAtt(ws, obj) {
+    ws.serializeAttachment({ ...obj, uid: this.att(ws).uid || null });
   }
   att(ws) {
     try {
@@ -305,7 +310,8 @@ export class QuizRoom extends DurableObject {
     }
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ role: null });
+    const u = roomUser(request);
+    server.serializeAttachment({ role: null, uid: u ? u.id : null });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -367,7 +373,7 @@ export class QuizRoom extends DurableObject {
     // Bildschirm / Moderation
     host(ws, { hostKey }) {
       if (typeof hostKey !== "string" || hostKey !== this.s.hostKey) throw new Error("Kein Zugriff auf diesen Raum.");
-      ws.serializeAttachment({ role: "host" });
+      this.setAtt(ws, { role: "host" });
     },
     start(ws) {
       this.requireHost(ws);
@@ -387,7 +393,7 @@ export class QuizRoom extends DurableObject {
       for (const o of this.sockets()) {
         if (this.att(o).playerId === playerId) {
           this.send(o, { t: "evt", event: "kicked", payload: {} });
-          o.serializeAttachment({ role: null });
+          this.setAtt(o, { role: null });
         }
       }
       this.maybeAllAnswered();
@@ -406,7 +412,14 @@ export class QuizRoom extends DurableObject {
     // Handys
     join(ws, { name, token }) {
       const s = this.s;
+      const uid = this.att(ws).uid || null;
       let p = typeof token === "string" && token ? this.playersArr().find((x) => x.token === token) : null;
+      // gleiches Konto: zurück auf den eigenen Platz, auch vom neuen Gerät
+      if (!p && uid) {
+        const mine = this.playersArr().find((x) => x.uid === uid);
+        const typed = String(name || "").trim().toLowerCase();
+        if (mine && (!mine.connected || !typed || mine.name.toLowerCase() === typed)) p = mine;
+      }
       if (!p) {
         if (s.phase === "END") throw new Error("Dieses Quiz ist schon vorbei.");
         const clean = String(name || "")
@@ -414,15 +427,16 @@ export class QuizRoom extends DurableObject {
           .trim()
           .slice(0, 16);
         if (!clean) throw new Error("Bitte gib einen Namen ein.");
-        if (this.playersArr().some((x) => x.name.toLowerCase() === clean.toLowerCase())) {
-          throw new Error("Dieser Name ist schon vergeben.");
-        }
+        const same = this.playersArr().find((x) => x.name.toLowerCase() === clean.toLowerCase());
+        if (same?.uid) throw new Error(`Der Platz „${same.name}“ gehört zu einem Konto. Melde dich mit diesem Konto an, dann kommst du direkt zurück.`);
+        if (same) throw new Error("Dieser Name ist schon vergeben.");
         if (this.playersArr().length >= MAX_PLAYERS) throw new Error("Der Raum ist voll.");
         p = { id: makeId(8), token: makeId(16), name: clean, score: 0, connected: true, joined: ++s.order };
         s.players[p.id] = p;
       }
+      if (uid && !p.uid && !this.playersArr().some((x) => x !== p && x.uid === uid)) p.uid = uid;
       p.connected = true;
-      ws.serializeAttachment({ role: "player", playerId: p.id });
+      this.setAtt(ws, { role: "player", playerId: p.id });
       return { playerId: p.id, token: p.token };
     },
     answer(ws, { choice }) {
@@ -444,7 +458,7 @@ export class QuizRoom extends DurableObject {
       const { playerId } = this.att(ws);
       if (playerId && s.players[playerId] && s.phase === "LOBBY") delete s.players[playerId];
       else if (playerId && s.players[playerId]) s.players[playerId].connected = false;
-      ws.serializeAttachment({ role: null });
+      this.setAtt(ws, { role: null });
       this.maybeAllAnswered();
     },
   };

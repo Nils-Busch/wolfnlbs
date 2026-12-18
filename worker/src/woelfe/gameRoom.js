@@ -9,6 +9,7 @@
 //   Ruhezustand übersteht.
 // - Räume werden gelöscht, wenn eine Stunde lang niemand mehr verbunden war.
 
+import { roomUser } from "../konto/roomUser.js";
 import { DurableObject } from "cloudflare:workers";
 import { Room, PHASES } from "./gameManager.js";
 
@@ -154,7 +155,8 @@ export class GameRoom extends DurableObject {
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ playerId: null });
+    const u = roomUser(request);
+    server.serializeAttachment({ playerId: null, uid: u ? u.id : null });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -230,24 +232,33 @@ export class GameRoom extends DurableObject {
   handlers = {
     joinRoom(ws, { name, token }) {
       const room = this.requireRoom();
+      const uid = this.attachment(ws).uid || null;
       let player = token ? room.findPlayerByToken(token) : null;
+      // gleiches Konto: zurück auf den eigenen Platz (samt Rolle), auch vom neuen Gerät
+      if (!player && uid) {
+        const mine = room.playersArray.find((p) => p.uid === uid);
+        const typed = String(name || "").trim().toLowerCase();
+        if (mine && (!mine.connected || !typed || mine.name.toLowerCase() === typed)) player = mine;
+      }
 
       if (player) {
-        ws.serializeAttachment({ playerId: player.id });
+        ws.serializeAttachment({ playerId: player.id, uid });
         room.reconnectPlayer(player);
       } else {
         if (room.phase !== PHASES.LOBBY) {
           throw new Error("Das Spiel läuft schon – neue Spieler können nicht mehr beitreten.");
         }
         if (!name || !String(name).trim()) throw new Error("Bitte gib einen Namen ein.");
-        if (room.findPlayerByName(String(name))) {
-          throw new Error("Dieser Name ist in diesem Raum schon vergeben.");
-        }
+        const same = room.findPlayerByName(String(name));
+        if (same?.uid) throw new Error(`Der Platz „${same.name}“ gehört zu einem Konto. Melde dich mit diesem Konto an, dann kommst du direkt zurück.`);
+        if (same) throw new Error("Dieser Name ist in diesem Raum schon vergeben.");
         // Wer einen frischen Raum als Erstes betritt, ist Gastgeber
         // (das ist die Person, die den Raum gerade erstellt hat).
         player = room.addPlayer({ name: String(name), isHost: !room.hostId });
-        ws.serializeAttachment({ playerId: player.id });
+        ws.serializeAttachment({ playerId: player.id, uid });
       }
+
+      if (uid && !player.uid && !room.playersArray.some((p) => p !== player && p.uid === uid)) player.uid = uid;
 
       // Falls das Spiel schon läuft, Rolle erneut privat zusenden (Reconnect).
       if (room.phase !== PHASES.LOBBY && player.role) {

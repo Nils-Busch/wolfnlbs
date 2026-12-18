@@ -11,6 +11,7 @@ import { extraMethods, REACT_EMOJIS, REACT_PHRASES } from "./partyExtra.js";
 import { KN_CATS, knScore, knTotals, knDone } from "./kniffel.js";
 import { savePaused, dropPaused } from "./pause.js";
 import { pushToIds, isPushId } from "../push.js";
+import { roomUser } from "../konto/roomUser.js";
 import { defaultSettings, placements, teamPlacements, eveningSummary, TITLES, EVENING_POINTS } from "./evening.js";
 import { TEAM_GAMES, teamMethods, parseCards, cardsText } from "./teamGames.js";
 export { defaultSettings, placements, teamPlacements, eveningSummary, TITLES, EVENING_POINTS };
@@ -189,7 +190,7 @@ export class PartyRoom extends DurableObject {
     if (!this.s) return { exists: false };
     const kn = this.s.kn;
     // Plätze eines fortgesetzten Kniffels: wer sitzt schon wieder, wer fehlt
-    const seats = kn?.saveCode ? kn.order.filter((id) => this.s.players[id]).map((id) => ({ name: this.s.players[id].name, away: !!this.s.players[id].away })) : null;
+    const seats = kn?.saveCode ? kn.order.filter((id) => this.s.players[id]).map((id) => ({ name: this.s.players[id].name, away: !!this.s.players[id].away, acct: !!this.s.players[id].uid })) : null;
     return { exists: true, game: this.s.game, saveCode: kn?.saveCode || null, seats };
   }
 
@@ -201,7 +202,7 @@ export class PartyRoom extends DurableObject {
     const s = this.s;
     if (!s || s.phase !== "LOBBY" || Object.keys(s.players).length || s.game !== "kniffel") return { ok: false };
     for (const p of snap.players) {
-      s.players[p.id] = { id: p.id, token: p.token, name: p.name, joined: p.joined, score: knTotals(snap.kn.sheets[p.id] || {}).total, connected: false, away: true, ...(isPushId(p.pushId) ? { pushId: p.pushId } : {}) };
+      s.players[p.id] = { id: p.id, token: p.token, name: p.name, joined: p.joined, score: knTotals(snap.kn.sheets[p.id] || {}).total, connected: false, away: true, ...(isPushId(p.pushId) ? { pushId: p.pushId } : {}), ...(p.uid ? { uid: String(p.uid) } : {}) };
     }
     s.order = Math.max(0, ...snap.players.map((p) => p.joined || 0));
     s.kn = { ...snap.kn, saveCode };
@@ -225,6 +226,10 @@ export class PartyRoom extends DurableObject {
       return {};
     }
   }
+  /** Anhang der Verbindung setzen – das angemeldete Konto bleibt erhalten. */
+  setAtt(ws, obj) {
+    ws.serializeAttachment({ ...obj, uid: this.att(ws).uid || null });
+  }
   send(ws, obj) {
     try {
       ws.send(JSON.stringify(obj));
@@ -237,7 +242,7 @@ export class PartyRoom extends DurableObject {
     return this.playersArr().filter((p) => p.connected);
   }
   pub(p) {
-    return { id: p.id, name: p.name, connected: p.connected, score: p.score || 0, bot: !!p.bot, away: !!p.away };
+    return { id: p.id, name: p.name, connected: p.connected, score: p.score || 0, bot: !!p.bot, away: !!p.away, acct: !!p.uid };
   }
 
   /* ---------- Ansicht (Handys sehen fremde Antworten erst in der Auswertung) ---------- */
@@ -270,6 +275,10 @@ export class PartyRoom extends DurableObject {
       const words = s.settings.words || [];
       v.settings = { ...s.settings, words: undefined, wordCount: words.length };
       if (role === "host" || isHost) v.wordsText = words.join("\n");
+    }
+    // Anfragen, einen Gast-Platz zu übernehmen – sieht nur die Spielleitung
+    if ((role === "host" || isHost) && s.claims?.length) {
+      v.claims = s.claims.filter((c) => s.players[c.seat]).map((c) => ({ id: c.id, name: c.name, seat: s.players[c.seat].name }));
     }
     if (role === "player") {
       const me = s.players[playerId];
@@ -478,7 +487,7 @@ export class PartyRoom extends DurableObject {
     const order = kn.order.filter((id) => s.players[id]);
     const players = order.map((id) => {
       const p = s.players[id];
-      return { id: p.id, name: p.name, token: p.token, joined: p.joined, pushId: p.pushId || null };
+      return { id: p.id, name: p.name, token: p.token, joined: p.joined, pushId: p.pushId || null, uid: p.uid || null };
     });
     const snap = {
       players,
@@ -687,7 +696,8 @@ export class PartyRoom extends DurableObject {
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("WebSocket erwartet.", { status: 426 });
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ role: null });
+    const u = roomUser(request);
+    server.serializeAttachment({ role: null, uid: u ? u.id : null });
     return new Response(null, { status: 101, webSocket: client });
   }
   async webSocketMessage(ws, raw) {
@@ -742,7 +752,11 @@ export class PartyRoom extends DurableObject {
   }
   async dropSocket(ws) {
     if (!this.s) return;
-    const { role, playerId } = this.att(ws);
+    const { role, playerId, claim } = this.att(ws);
+    if (claim && this.s.claims?.some((c) => c.id === claim)) {
+      this.s.claims = this.s.claims.filter((c) => c.id !== claim);
+      this.broadcast();
+    }
     if (role === "player" && playerId && this.s.players[playerId]) {
       const still = this.sockets().some((o) => o !== ws && this.att(o).playerId === playerId);
       if (!still) {
@@ -783,7 +797,7 @@ export class PartyRoom extends DurableObject {
     for (const o of this.sockets()) {
       if (o !== except && this.att(o).playerId === playerId) {
         this.send(o, { t: "evt", event: why, payload: {} });
-        o.serializeAttachment({ role: null });
+        this.setAtt(o, { role: null });
       }
     }
     if (s.hostPlayer === playerId) this.handOverHost();
@@ -797,12 +811,34 @@ export class PartyRoom extends DurableObject {
     for (const o of this.sockets()) {
       const a = this.att(o);
       if (a.role === "player" && a.playerId === next.id) {
-        o.serializeAttachment({ ...a, host: true });
+        this.setAtt(o, { ...a, host: true });
         this.send(o, { t: "evt", event: "host", payload: { hostKey: s.hostKey } });
       }
     }
   }
 
+  /** Anfrage an die Spielleitung: „X möchte auf den Platz von Y“. */
+  claimAsk(ws, seat, name) {
+    const s = this.s;
+    const hostThere = this.sockets().some((o) => { const a = this.att(o); return a.role === "host" || (a.role === "player" && a.host); });
+    if (!hostThere) throw new Error(`„${seat.name}“ ist gerade nicht verbunden. Die Spielleitung muss erst wieder da sein, um dir den Platz zu geben.`);
+    const old = this.att(ws).claim;
+    s.claims = (s.claims || []).filter((c) => c.id !== old && c.seat !== seat.id);
+    if (s.claims.length >= 5) throw new Error("Gerade warten schon mehrere Anfragen. Versuch es gleich nochmal.");
+    const id = makeId(8);
+    s.claims.push({ id, seat: seat.id, name, at: Date.now() });
+    this.setAtt(ws, { role: null, claim: id });
+    return { pending: true, seat: seat.name };
+  }
+  /** Alle Geräte eines Platzes abmelden (Platz ist umgezogen). */
+  detachSeat(playerId, except = null) {
+    for (const o of this.sockets()) {
+      if (o !== except && this.att(o).playerId === playerId) {
+        this.send(o, { t: "evt", event: "moved", payload: {} });
+        this.setAtt(o, { role: null });
+      }
+    }
+  }
   requireHost(ws) {
     const a = this.att(ws);
     if (a.role !== "host" && !(a.role === "player" && a.host)) throw new Error("Nur die Spielleitung darf das.");
@@ -817,7 +853,7 @@ export class PartyRoom extends DurableObject {
     /* Spielleitung */
     host(ws, { hostKey }) {
       if (typeof hostKey !== "string" || hostKey !== this.s.hostKey) throw new Error("Kein Zugriff auf diesen Raum.");
-      ws.serializeAttachment({ role: "host" });
+      this.setAtt(ws, { role: "host" });
     },
     settings(ws, { settings }) {
       this.requireHost(ws);
@@ -1001,21 +1037,38 @@ export class PartyRoom extends DurableObject {
     /* Handys */
     join(ws, { name, token, hostKey, pushId }) {
       const s = this.s;
+      const uid = this.att(ws).uid || null;
+      const isHost = typeof hostKey === "string" && hostKey === s.hostKey;
+      const clean = String(name || "").replace(/\s+/g, " ").trim().slice(0, 16);
+      // 1. Schlüssel dieses Geräts  2. gleiches Konto (auch vom neuen Gerät)
       let p = typeof token === "string" && token ? this.playersArr().find((x) => x.token === token) : null;
-      if (!p) {
-        const clean = String(name || "").replace(/\s+/g, " ").trim().slice(0, 16);
-        if (!clean) throw new Error("Bitte gib einen Namen ein.");
-        // Fortgesetztes Kniffel: freien Platz mit diesem Namen wieder einnehmen
-        p = this.playersArr().find((x) => x.away && x.name.toLowerCase() === clean.toLowerCase()) || null;
+      // (ist der Konto-Platz gerade woanders verbunden, nur bei gleichem Namen – sonst teilen sich zwei ein Konto)
+      if (!p && uid) {
+        const mine = this.playersArr().find((x) => !x.bot && x.uid === uid);
+        if (mine && (!mine.connected || mine.away || !clean || mine.name.toLowerCase() === clean.toLowerCase())) p = mine;
       }
       if (!p) {
-        const clean = String(name || "").replace(/\s+/g, " ").trim().slice(0, 16);
-        if (this.playersArr().some((x) => x.name.toLowerCase() === clean.toLowerCase())) throw new Error("Dieser Name ist schon vergeben.");
+        if (!clean) throw new Error("Bitte gib einen Namen ein.");
+        const same = this.playersArr().find((x) => x.name.toLowerCase() === clean.toLowerCase());
+        if (same) {
+          // Konto-Platz: nur mit diesem Konto
+          if (same.uid) throw new Error(`Der Platz „${same.name}“ gehört zu einem Konto. Melde dich mit diesem Konto an, dann kommst du direkt zurück.`);
+          if (same.bot || (same.connected && !same.away)) throw new Error("Dieser Name ist schon vergeben.");
+          // Gast-Platz ohne Gerät: die Spielleitung entscheidet (sie selbst darf direkt)
+          if (!isHost) return this.claimAsk(ws, same, clean);
+          same.token = makeId(16);
+          this.detachSeat(same.id, ws);
+          p = same;
+        }
+      }
+      if (!p) {
         if (this.playersArr().length >= MAX_PLAYERS) throw new Error("Der Raum ist voll.");
         p = { id: makeId(8), token: makeId(16), name: clean, score: 0, connected: true, joined: ++s.order };
         s.players[p.id] = p;
         if (TEAM_GAMES.has(s.game)) this.tmSync();
       }
+      // Gast, der jetzt angemeldet ist: Platz ab hier ans Konto binden
+      if (uid && !p.uid && !this.playersArr().some((x) => x !== p && x.uid === uid)) p.uid = uid;
       p.connected = true;
       if (isPushId(pushId)) p.pushId = pushId;
       if (p.away) {
@@ -1023,11 +1076,33 @@ export class PartyRoom extends DurableObject {
         // kam zurück, während das Spiel schon weiterlief: ab der nächsten Runde wieder dran
         if (s.game === "kniffel" && s.phase === "PLAYING" && s.kn && !this.knPresent(this.knCurrent())) this.knAdvance();
       }
+      s.claims = (s.claims || []).filter((c) => c.seat !== p.id);
       // Bei Mäxchen/Montagsmaler spielt die Spielleitung selbst mit (hostKey beim Beitreten)
-      const isHost = typeof hostKey === "string" && hostKey === s.hostKey;
       if (isHost) s.hostPlayer = p.id;
-      ws.serializeAttachment({ role: "player", playerId: p.id, host: isHost });
+      this.setAtt(ws, { role: "player", playerId: p.id, host: isHost });
       return { playerId: p.id, token: p.token, host: isHost };
+    },
+    // Spielleitung: Übernahme eines Gast-Platzes erlauben oder ablehnen
+    claimAnswer(ws, { id, ok }) {
+      this.requireHost(ws);
+      const s = this.s;
+      const c = (s.claims || []).find((x) => x.id === id);
+      s.claims = (s.claims || []).filter((x) => x.id !== id);
+      if (!c) throw new Error("Die Anfrage ist nicht mehr aktiv.");
+      const asker = this.sockets().find((o) => this.att(o).claim === id);
+      const seat = s.players[c.seat];
+      if (!asker || !seat) throw new Error("Die Person wartet nicht mehr.");
+      if (!ok) {
+        this.setAtt(asker, { role: null });
+        this.send(asker, { t: "evt", event: "claim", payload: { ok: false } });
+        return {};
+      }
+      // Neuer Schlüssel: ab jetzt gilt nur noch das neue Gerät
+      seat.token = makeId(16);
+      this.detachSeat(seat.id);
+      this.setAtt(asker, { role: null });
+      this.send(asker, { t: "evt", event: "claim", payload: { ok: true, token: seat.token, name: seat.name } });
+      return {};
     },
     // Benachrichtigungen für dieses Gerät an/aus (Kniffel: „Du bist dran“)
     push(ws, { pushId }) {
@@ -1197,7 +1272,7 @@ export class PartyRoom extends DurableObject {
     leave(ws) {
       const { playerId } = this.att(ws);
       if (playerId && this.s.players[playerId]) this.removePlayer(playerId, "left", ws);
-      ws.serializeAttachment({ role: null });
+      this.setAtt(ws, { role: null });
       return { reply: {} };
     },
   };

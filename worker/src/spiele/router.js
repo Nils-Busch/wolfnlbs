@@ -3,6 +3,7 @@ export { Leaderboard } from "./leaderboard.js";
 export { Wordle } from "./wordle.js";
 export { PartyRoom } from "./partyRoom.js";
 
+import { withRoomUser } from "../konto/roomUser.js";
 import { games as DUEL_GAMES } from "./rules.js";
 import { recordResult, dailyBoard, backfillIfEmpty, myStats } from "./dailyStats.js";
 import { resolveName, NameError } from "./names.js";
@@ -187,7 +188,7 @@ async function handleParty(request, env, path) {
     const code = decodeURIComponent(ws[1]).toUpperCase();
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return json({ error: "WebSocket erwartet." }, 426);
     if (!isValidCode(code)) return json({ error: "Ungültiger Raum-Code." }, 404);
-    return partyStub(env, code).fetch(request);
+    return partyStub(env, code).fetch(await withRoomUser(request, env));
   }
   const info = path.match(/^\/party\/([^/]+)$/);
   if (info && request.method === "GET") {
@@ -294,7 +295,7 @@ export async function handleSpiele(request, env, path) {
       return json({ error: "WebSocket erwartet." }, 426);
     }
     if (!isValidCode(code)) return json({ error: "Ungültiger Raum-Code." }, 404);
-    return duelStub(env, code).fetch(request);
+    return duelStub(env, code).fetch(await withRoomUser(request, env));
   }
 
   return json({ error: "Nicht gefunden." }, 404);

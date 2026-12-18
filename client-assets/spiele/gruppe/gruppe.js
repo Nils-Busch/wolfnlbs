@@ -99,6 +99,37 @@
     toast.t = setTimeout(() => t.classList.remove('show'), 3200);
   }
 
+  /* ---------- Plätze übernehmen ---------- */
+  // Warten auf die Spielleitung (Gast-Platz von einem neuen Gerät)
+  function renderClaimWait(seat) {
+    G.mode = 'start';
+    reactTray(null);
+    app.className = 'gp gp-start';
+    app.innerHTML = `<section class="panel gp-claim-wait" aria-live="polite">
+      <div class="gp-claim-av">${av({ name: seat })}</div>
+      <h2>Warte auf die Spielleitung …</h2>
+      <p class="muted">„${esc(seat)}“ ist gerade nicht verbunden. Sobald die Spielleitung zustimmt, sitzt du wieder auf dem Platz – mit allen Punkten.</p>
+      <p><button type="button" class="ghost small" id="claimBack">Abbrechen</button></p>
+    </section>`;
+    app.querySelector('#claimBack').onclick = () => { if (G.sock) { G.sock.closed = true; try { G.sock.ws.close(); } catch {} } renderStart(); };
+  }
+  // Spielleitung: Anfragen als Karte oben, egal welcher Bildschirm gerade zu sehen ist
+  function claimCard(s) {
+    let c = document.getElementById('gpClaims');
+    const list = s && s.claims ? s.claims : [];
+    if (!list.length) { if (c) c.remove(); return; }
+    if (!c) { c = document.createElement('div'); c.id = 'gpClaims'; c.className = 'gp-claims'; c.setAttribute('role', 'alertdialog'); c.setAttribute('aria-label', 'Platz-Anfragen'); document.body.appendChild(c); }
+    const sig = list.map((x) => x.id).join();
+    if (c.dataset.sig === sig) return;
+    c.dataset.sig = sig;
+    c.innerHTML = list.map((x) => `<div class="gp-claim">${av({ name: x.seat })}
+        <p>${x.name.toLowerCase() === x.seat.toLowerCase() ? `Jemand möchte als <b>${esc(x.seat)}</b> zurück auf den Platz.` : `<b>${esc(x.name)}</b> möchte auf den Platz von <b>${esc(x.seat)}</b>.`}<small>Das alte Gerät wird dann abgemeldet.</small></p>
+        <div class="row"><button type="button" class="ghost small" data-claim="${esc(x.id)}" data-ok="0">Ablehnen</button><button type="button" class="small" data-claim="${esc(x.id)}" data-ok="1">Erlauben</button></div>
+      </div>`).join('');
+    c.querySelectorAll('[data-claim]').forEach((b) => (b.onclick = () => { b.disabled = true; act('claimAnswer', { id: b.dataset.claim, ok: b.dataset.ok === '1' }); }));
+    vibrate([40, 40, 40]);
+  }
+
   /* ---------- Reaktionen ---------- */
   // Emojis steigen über den Bildschirm, Schnellsätze erscheinen als Sprechblase.
   function reactLayer() {
@@ -223,6 +254,7 @@
   ];
   function renderStart(err = '') {
     reactTray(null);
+    claimCard(null);
     G.mode = 'start';
     const name = (() => { try { return localStorage.getItem('gg-name') || ''; } catch { return ''; } })();
     const params = new URLSearchParams(location.search);
@@ -324,7 +356,7 @@
       <p class="kick">${ICON.kniffel} ${esc(d.title || 'Kniffel')}</p>
       <h2>Wer bist du?</h2>
       <p class="muted">Tippe deinen Namen an. Dein Punktezettel wartet schon.</p>
-      <div class="gp-seat-list">${d.seats.map((p) => `<button type="button" data-seat="${esc(p.name)}" ${p.away ? '' : 'disabled'}>${av({ name: p.name })}<b>${esc(p.name)}</b>${p.away ? '' : '<small>ist schon da</small>'}</button>`).join('')}</div>
+      <div class="gp-seat-list">${d.seats.map((p) => `<button type="button" data-seat="${esc(p.name)}" ${p.away ? '' : 'disabled'}>${av({ name: p.name })}<b>${esc(p.name)}</b>${p.away ? (p.acct ? '<small>mit Konto</small>' : '') : '<small>ist schon da</small>'}</button>`).join('')}</div>
       <form class="row" id="seatWatch"><input name="name" maxlength="16" placeholder="Anderer Name" value="${esc(d.seats.some((p) => p.name === name) ? '' : name)}" aria-label="Name zum Zuschauen"><button class="ghost">Nur zuschauen</button></form>
       <p class="muted small">Code ${esc(code)}${d.running ? ' · das Spiel läuft schon wieder' : ''}</p>
       <p><button type="button" class="ghost small" id="seatBack">Zurück</button></p>
@@ -397,7 +429,7 @@
     G.sock = new Sock(code, {
       onOpen: async () => { G.connected = true; const r = await G.sock.emit('host', { hostKey: key }); if (!r.ok) { G.sock.closed = true; renderStart(r.error); } },
       onClose: () => { G.connected = false; },
-      onState: (s) => { clock.sync(s.serverNow); G.s = s; notePause(s); renderHost(); },
+      onState: (s) => { clock.sync(s.serverNow); G.s = s; notePause(s); renderHost(); claimCard(s); },
       onGone: () => renderStart('Der Raum ist abgelaufen.'),
     });
   }
@@ -1351,12 +1383,26 @@
         const j = store.get('gp-join-' + code) || {};
         const r = await G.sock.emit('join', { name: j.name, token: j.token, hostKey: j.hostKey, pushId: window.VHPush ? VHPush.id() : null });
         if (!r.ok) { G.sock.closed = true; store.del('gp-join-' + code); history.replaceState(null, '', '/spiele/gruppe/?room=' + code); return renderStart(r.error); }
+        // Gast-Platz ohne Gerät: warten, bis die Spielleitung zustimmt
+        if (r.pending) return renderClaimWait(r.seat);
         store.set('gp-join-' + code, { name: j.name, token: r.token, hostKey: j.hostKey });
         history.replaceState(null, '', '/spiele/gruppe/?room=' + code);
       },
       onClose: () => { G.connected = false; },
-      onState: (s) => { clock.sync(s.serverNow); const prev = G.s; G.s = s; notePause(s); renderPlayer(prev); },
+      onState: (s) => { clock.sync(s.serverNow); const prev = G.s; G.s = s; notePause(s); renderPlayer(prev); claimCard(s); },
       onEvent: (e, p) => {
+        if (e === 'claim') {
+          if (!p?.ok) { G.sock.closed = true; store.del('gp-join-' + code); return renderStart('Die Spielleitung hat die Übernahme abgelehnt.'); }
+          const j = store.get('gp-join-' + code) || {};
+          store.set('gp-join-' + code, { ...j, name: p.name, token: p.token });
+          toast(`Du sitzt wieder auf deinem Platz, ${p.name}.`);
+          return G.sock.h.onOpen();
+        }
+        if (e === 'moved') {
+          G.sock.closed = true; clearInterval(G.tick); store.del('gp-join-' + code);
+          history.replaceState(null, '', '/spiele/gruppe/');
+          return renderStart('Dein Platz ist auf ein anderes Gerät umgezogen.');
+        }
         if (e === 'kicked' || e === 'left') { G.sock.closed = true; clearInterval(G.tick); store.del('gp-join-' + code); history.replaceState(null, '', '/spiele/gruppe/'); renderStart(e === 'kicked' ? 'Du wurdest aus dem Raum entfernt.' : ''); if (e === 'left') toast('Du hast die Gruppe verlassen.'); }
         if (e === 'host' && p?.hostKey) {
           // Die Spielleitung ist gegangen – jetzt leitest du (auch nach dem Neuladen)
