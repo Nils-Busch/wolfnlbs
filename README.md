@@ -154,6 +154,10 @@ Wer sein Handy neu lädt, landet wieder auf seinem Platz.
     „Stopp!“ verkürzt auf 10 Sekunden. Antworten mit falschem Anfangsbuchstaben zählen
     automatisch nicht, Unsinn wird am Handy angezweifelt (ab der Hälfte der Stimmen ungültig).
     Punkte: 20 als Einzige, 10 eigene Idee, 5 doppelt.
+  - **Reaktionen** (alle Gruppenspiele) – runder Knopf unten rechts am Handy: 8 Emojis steigen bei
+    allen über den Bildschirm, bei Kniffel und Mäxchen gibt es zusätzlich Schnellsätze („Glückwurf!“,
+    „Bin gleich da“ …) als Sprechblase. Kein freier Text; nichts wird gespeichert. Auswahl und Bremse
+    (höchstens 6 in 8 Sekunden) stehen oben in `worker/src/spiele/partyExtra.js` (`REACT_EMOJIS`, `REACT_PHRASES`).
   - **Kniffel** – reihum würfelt die Person, die dran ist, am eigenen Handy (bis zu drei Würfe,
     Würfel antippen = festhalten) und trägt in eines der 13 Felder ein. Der Bildschirm zeigt die
     Würfel groß und den Block aller. Bonus 35 ab 63 Punkten oben. „Zug überspringen“ trägt für

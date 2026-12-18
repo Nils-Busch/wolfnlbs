@@ -99,6 +99,71 @@
     toast.t = setTimeout(() => t.classList.remove('show'), 3200);
   }
 
+  /* ---------- Reaktionen ---------- */
+  // Emojis steigen über den Bildschirm, Schnellsätze erscheinen als Sprechblase.
+  function reactLayer() {
+    let l = document.getElementById('gpReact');
+    if (!l) { l = document.createElement('div'); l.id = 'gpReact'; l.className = 'gp-react'; l.innerHTML = '<div class="gp-says" role="status" aria-live="polite"></div>'; document.body.appendChild(l); }
+    l.classList.toggle('tv', app.classList.contains('gp-host'));
+    return l;
+  }
+  function reactEvent(p) {
+    if (!p || !p.text) return;
+    const l = reactLayer();
+    if (p.k === 'p') {
+      const says = l.querySelector('.gp-says');
+      const b = document.createElement('div');
+      b.className = 'gp-say';
+      b.innerHTML = `${av({ name: p.name })}<span><b>${esc(p.name)}</b>${esc(p.text)}</span>`;
+      says.appendChild(b);
+      while (says.children.length > 3) says.firstElementChild.remove();
+      setTimeout(() => { b.classList.add('out'); setTimeout(() => b.remove(), 400); }, 3600);
+      return;
+    }
+    if (l.querySelectorAll('.gp-fly').length > 24) return;
+    const f = document.createElement('div');
+    f.className = 'gp-fly';
+    f.setAttribute('aria-hidden', 'true');
+    f.style.left = `${6 + Math.random() * 82}%`;
+    f.style.setProperty('--dx', `${Math.round((Math.random() - 0.5) * 80)}px`);
+    f.style.setProperty('--rot', `${Math.round((Math.random() - 0.5) * 30)}deg`);
+    f.innerHTML = `<span class="e">${esc(p.text)}</span><span class="n">${esc(p.name)}</span>`;
+    l.appendChild(f);
+    setTimeout(() => f.remove(), reduced() ? 1600 : 2600);
+  }
+  function reactTray(s) {
+    let t = document.getElementById('gpReactTray');
+    if (!s || !s.me || !s.reacts) { if (t) t.remove(); document.body.classList.remove('gp-reacting'); return; }
+    document.body.classList.add('gp-reacting');
+    const sig = JSON.stringify(s.reacts);
+    if (t && t.dataset.sig === sig) return;
+    if (!t) { t = document.createElement('div'); t.id = 'gpReactTray'; t.className = 'gp-tray'; document.body.appendChild(t); }
+    t.dataset.sig = sig;
+    t.innerHTML = `<div class="gp-tray-pop" id="gpReactPop" hidden>
+        <div class="gp-tray-emo">${s.reacts.emojis.map((e, i) => `<button type="button" data-react="e" data-i="${i}" aria-label="${e} senden">${e}</button>`).join('')}</div>
+        ${s.reacts.phrases.length ? `<div class="gp-tray-says">${s.reacts.phrases.map((x, i) => `<button type="button" data-react="p" data-i="${i}">${esc(x)}</button>`).join('')}</div>` : ''}
+      </div>
+      <button type="button" class="gp-tray-btn" aria-expanded="false" aria-controls="gpReactPop" aria-label="Reagieren">
+        <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8.8" cy="10" r="1.3" fill="currentColor"/><circle cx="15.2" cy="10" r="1.3" fill="currentColor"/><path d="M7.8 14.2c1 1.6 2.5 2.4 4.2 2.4s3.2-.8 4.2-2.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>`;
+    const pop = t.querySelector('.gp-tray-pop');
+    const btn = t.querySelector('.gp-tray-btn');
+    const show = (on) => { pop.hidden = !on; btn.setAttribute('aria-expanded', String(on)); t.classList.toggle('open', on); };
+    btn.onclick = () => show(pop.hidden);
+    t.querySelectorAll('[data-react]').forEach((b) => (b.onclick = async () => {
+      const k = b.dataset.react;
+      if (k === 'p') show(false);
+      b.classList.remove('sent'); void b.offsetWidth; b.classList.add('sent');
+      const r = await G.sock.emit('react', { k, i: +b.dataset.i });
+      if (r && !r.ok) toast(r.error || 'Reaktion ging nicht.');
+    }));
+    if (!reactTray.bound) {
+      reactTray.bound = true;
+      document.addEventListener('pointerdown', (e) => { const tr = document.getElementById('gpReactTray'); if (tr && tr.classList.contains('open') && !tr.contains(e.target)) { tr.querySelector('.gp-tray-pop').hidden = true; tr.classList.remove('open'); tr.querySelector('.gp-tray-btn').setAttribute('aria-expanded', 'false'); } });
+      document.addEventListener('keydown', (e) => { const tr = document.getElementById('gpReactTray'); if (e.key === 'Escape' && tr && tr.classList.contains('open')) { tr.querySelector('.gp-tray-pop').hidden = true; tr.classList.remove('open'); tr.querySelector('.gp-tray-btn').focus(); } });
+    }
+  }
+
   /* ---------- Verbindung ---------- */
   class Sock {
     constructor(code, h) { this.code = code; this.h = h; this.seq = 0; this.pending = new Map(); this.retry = 0; this.closed = false; this.open();
@@ -114,7 +179,7 @@
         if (this.ws !== ws || e.data === 'pong') return;
         let m; try { m = JSON.parse(e.data); } catch { return; }
         if (m.t === 'res') { const p = this.pending.get(m.id); if (p) { this.pending.delete(m.id); clearTimeout(p.timer); p.resolve(m.res); } }
-        else if (m.t === 'evt') m.event === 'state' ? this.h.onState(m.payload) : m.event === 'ink' ? inkEvent(m.payload) : this.h.onEvent && this.h.onEvent(m.event, m.payload);
+        else if (m.t === 'evt') m.event === 'state' ? this.h.onState(m.payload) : m.event === 'ink' ? inkEvent(m.payload) : m.event === 'react' ? reactEvent(m.payload) : this.h.onEvent && this.h.onEvent(m.event, m.payload);
       };
       ws.onclose = (e) => {
         if (this.ws !== ws) return;
@@ -157,6 +222,7 @@
     ['explain', 'Erklärbär', 'Begriffe gegen die Uhr erklären, ohne die fünf verbotenen Wörter zu sagen. Das andere Team liest mit und drückt „Verboten!“.', 'Teams ab 4 Personen'],
   ];
   function renderStart(err = '') {
+    reactTray(null);
     G.mode = 'start';
     const name = (() => { try { return localStorage.getItem('gg-name') || ''; } catch { return ''; } })();
     const params = new URLSearchParams(location.search);
@@ -1326,6 +1392,7 @@
 
   function renderPlayer(prev) {
     const s = G.s;
+    reactTray(s);
     if (!s.me) return;
     const key = `${s.phase}-${s.round}`;
     const fresh = key !== G.lastPhaseKey;

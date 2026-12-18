@@ -87,7 +87,33 @@ function pick(arr, n, avoid = []) {
   return out;
 }
 
+/* ---------- Reaktionen ---------- */
+// Feste Auswahl statt freiem Text: nichts zu moderieren, nichts wird gespeichert.
+export const REACT_EMOJIS = ["😂", "🎉", "😱", "👏", "🙈", "🔥", "😤", "🤞"];
+export const REACT_PHRASES = {
+  kniffel: ["Glückwurf!", "So knapp!", "Du bist dran 👀", "Bin gleich da", "Kurze Pause", "Gut gespielt"],
+  maexchen: ["Glaub ich nicht!", "Ganz ehrlich!", "Na warte!", "Bin gleich da", "Kurze Pause", "Gut gespielt"],
+};
+const REACT_GAP_MS = 500; // Abstand zwischen zwei Reaktionen einer Person
+const REACT_BURST = 6; // höchstens so viele …
+const REACT_WINDOW_MS = 8000; // … in diesem Zeitraum
+
 export const extraMethods = {
+  /* ---------- Reaktionen ---------- */
+  reactMake(pid, { k, i } = {}, now = Date.now()) {
+    const p = this.s.players[pid];
+    if (!p || p.bot) throw new Error("Nur Mitspielende können reagieren.");
+    const list = k === "e" ? REACT_EMOJIS : k === "p" ? REACT_PHRASES[this.s.game] || [] : [];
+    const text = Number.isInteger(i) ? list[i] : undefined;
+    if (!text) throw new Error("Unbekannte Reaktion.");
+    this.reactLog = this.reactLog || new Map();
+    const log = (this.reactLog.get(pid) || []).filter((t) => now - t < REACT_WINDOW_MS);
+    if ((log.length && now - log[log.length - 1] < REACT_GAP_MS) || log.length >= REACT_BURST) throw new Error("Nicht so schnell.");
+    log.push(now);
+    this.reactLog.set(pid, log);
+    return { id: pid, name: p.name, k, text };
+  },
+
   /* ---------- Mäxchen ---------- */
   mxStart() {
     const s = this.s;

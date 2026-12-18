@@ -7,7 +7,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 import { makeId } from "../woelfe/ids.js";
-import { extraMethods } from "./partyExtra.js";
+import { extraMethods, REACT_EMOJIS, REACT_PHRASES } from "./partyExtra.js";
 import { KN_CATS, knScore, knTotals, knDone } from "./kniffel.js";
 import { savePaused, dropPaused } from "./pause.js";
 import { pushToIds, isPushId } from "../push.js";
@@ -263,6 +263,7 @@ export class PartyRoom extends DurableObject {
       galleryMeta: (s.gallery || []).map((g, i) => ({ i, word: g.word, drawer: g.drawer })),
       // Kniffel pausiert/fortgesetzt: Code, unter dem der Spielstand liegt
       pausedCode: s.game === "kniffel" ? s.kn?.saveCode || null : null,
+      reacts: { emojis: REACT_EMOJIS, phrases: REACT_PHRASES[s.game] || [] },
     };
     // Eigene Montagsmaler-Wörter sieht nur die Spielleitung
     if (s.game === "draw") {
@@ -710,8 +711,14 @@ export class PartyRoom extends DurableObject {
         const msg = JSON.stringify({ t: "evt", event: "ink", payload: result.ink });
         for (const o of this.sockets()) if (o !== ws) try { o.send(msg); } catch {}
       }
+      // Kurze Ereignisse an alle (auch an die Person selbst), ohne Speichern
+      if (result?.evt) {
+        const msg = JSON.stringify({ t: "evt", event: result.evt.event, payload: result.evt.payload });
+        for (const o of this.sockets()) try { o.send(msg); } catch {}
+      }
       response = { ok: true, ...(result?.reply || result || {}) };
       delete response.ink;
+      delete response.evt;
       changed = result?.quiet ? false : true;
       if (result?.noPersist) {
         if (id != null) this.send(ws, { t: "res", id, res: response });
@@ -1126,6 +1133,10 @@ export class PartyRoom extends DurableObject {
     guess(ws, { text }) {
       const pid = this.requirePlayer(ws);
       return this.drGuess(pid, text);
+    },
+    react(ws, payload) {
+      const pid = this.requirePlayer(ws);
+      return { quiet: true, noPersist: true, evt: { event: "react", payload: this.reactMake(pid, payload || {}) }, reply: {} };
     },
     ink(ws, payload) {
       const pid = this.requirePlayer(ws);

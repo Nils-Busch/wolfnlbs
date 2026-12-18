@@ -722,3 +722,49 @@ button.kn-opt:disabled { opacity: .55; }
 .kn-final .kn-sheet thead th:nth-child(2) { color: var(--accent); }
 .kn-final .kn-sheet tr.total td:nth-child(2) { color: var(--accent); font-size: 1.15em; }
 details.kn-final { margin-top: 1rem; }
+
+/* ---------- Reaktionen ---------- */
+.gp-react { position: fixed; inset: 0; pointer-events: none; z-index: 85; overflow: hidden; }
+.gp-fly { position: absolute; bottom: 70px; display: grid; justify-items: center; gap: 2px; animation: gp-fly 2.6s cubic-bezier(.2, .7, .3, 1) forwards; }
+.gp-fly .e { font-size: 2.6rem; line-height: 1; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .35)); }
+.gp-fly .n { font: 700 .72rem var(--body, inherit); color: #fff; background: rgba(18, 28, 23, .72); padding: .1rem .45rem; border-radius: 999px; white-space: nowrap; }
+@keyframes gp-fly {
+  0% { transform: translate(0, 30px) scale(.4) rotate(0); opacity: 0; }
+  12% { transform: translate(0, 0) scale(1.15) rotate(var(--rot)); opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translate(var(--dx), -55vh) scale(1) rotate(calc(var(--rot) * -1)); opacity: 0; }
+}
+.gp-react.tv .gp-fly .e { font-size: 4.6rem; }
+.gp-react.tv .gp-fly .n { font-size: 1rem; }
+
+.gp-says { position: absolute; left: 16px; bottom: calc(84px + env(safe-area-inset-bottom)); display: grid; gap: .45rem; justify-items: start; max-width: calc(100% - 100px); }
+.gp-say { display: flex; align-items: center; gap: .5rem; background: #f3f1e8; color: #16201b; padding: .4rem .9rem .4rem .4rem; border-radius: 999px 999px 999px 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); animation: gp-say-in .35s var(--ease-hop, ease-out) both; transition: opacity .35s, transform .35s; }
+.gp-say .gp-av { width: 28px; height: 28px; font-size: .68rem; }
+.gp-say b { margin-right: .4rem; }
+.gp-say.out { opacity: 0; transform: translateY(8px); }
+@keyframes gp-say-in { from { opacity: 0; transform: translateY(14px) scale(.9); } to { opacity: 1; transform: none; } }
+.gp-react.tv .gp-says { left: 32px; bottom: 110px; }
+.gp-react.tv .gp-say { font-size: 1.35rem; padding: .55rem 1.3rem .55rem .55rem; }
+.gp-react.tv .gp-say .gp-av { width: 42px; height: 42px; font-size: .95rem; }
+
+.gp-tray { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 86; display: grid; justify-items: end; gap: .6rem; }
+.gp-tray-btn { width: 54px; height: 54px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: var(--yellow, #f2b705); color: #16201b; box-shadow: 0 8px 22px rgba(0, 0, 0, .4), inset 0 -3px 0 rgba(0, 0, 0, .18); transition: transform .2s var(--ease-hop, ease-out); }
+.gp-tray.open .gp-tray-btn { transform: rotate(-12deg) scale(.94); }
+.gp-tray-pop { background: #f3f1e8; color: #16201b; border-radius: 20px; padding: .6rem; box-shadow: 0 14px 40px rgba(0, 0, 0, .45); width: min(300px, calc(100vw - 32px)); transform-origin: bottom right; animation: gp-pop .22s var(--ease-hop, ease-out); }
+.gp-tray-pop[hidden] { display: none; }
+@keyframes gp-pop { from { opacity: 0; transform: scale(.85) translateY(10px); } to { opacity: 1; transform: none; } }
+.gp-tray-emo { display: grid; grid-template-columns: repeat(4, 1fr); gap: .3rem; }
+.gp-tray-emo button { font-size: 1.7rem; height: 52px; padding: 0; background: transparent; box-shadow: none; border-radius: 14px; color: inherit; }
+.gp-tray-emo button:hover, .gp-tray-emo button:focus-visible { background: rgba(22, 32, 27, .08); }
+.gp-tray-says { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .5rem; padding-top: .55rem; border-top: 1px solid rgba(22, 32, 27, .14); }
+.gp-tray-says button { font: 700 .88rem var(--body, inherit); padding: .45rem .75rem; border-radius: 999px; background: #fff; color: #16201b; box-shadow: inset 0 0 0 1px rgba(22, 32, 27, .18); }
+.gp-tray button.sent { animation: gp-sent .3s var(--ease-hop, ease-out); }
+@keyframes gp-sent { 50% { transform: scale(1.25); } }
+/* Platz unten, damit der Knopf nichts dauerhaft verdeckt */
+body.gp-reacting #app.gp-player { padding-bottom: 88px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gp-fly { animation: gp-fly-calm 1.6s ease forwards; bottom: 120px; }
+  @keyframes gp-fly-calm { 0%, 100% { opacity: 0; } 15%, 75% { opacity: 1; } }
+  .gp-say, .gp-tray-pop, .gp-tray button.sent { animation: none; }
+}
