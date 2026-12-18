@@ -12,6 +12,7 @@ import { KN_CATS, knScore, knTotals, knDone } from "./kniffel.js";
 import { savePaused, dropPaused } from "./pause.js";
 import { pushToIds, isPushId } from "../push.js";
 import { roomUser } from "../konto/roomUser.js";
+import { openInfo, putOpenRoom, dropOpenRoom, OPEN_REFRESH_MS } from "./openRooms.js";
 import { defaultSettings, placements, teamPlacements, eveningSummary, TITLES, EVENING_POINTS } from "./evening.js";
 import { TEAM_GAMES, teamMethods, parseCards, cardsText } from "./teamGames.js";
 export { defaultSettings, placements, teamPlacements, eveningSummary, TITLES, EVENING_POINTS };
@@ -276,6 +277,7 @@ export class PartyRoom extends DurableObject {
       v.settings = { ...s.settings, words: undefined, wordCount: words.length };
       if (role === "host" || isHost) v.wordsText = words.join("\n");
     }
+    if (role === "host" || isHost) v.listed = s.listed !== false;
     // Anfragen, einen Gast-Platz zu übernehmen – sieht nur die Spielleitung
     if ((role === "host" || isHost) && s.claims?.length) {
       v.claims = s.claims.filter((c) => s.players[c.seat]).map((c) => ({ id: c.id, name: c.name, seat: s.players[c.seat].name }));
@@ -644,6 +646,7 @@ export class PartyRoom extends DurableObject {
     }
     if (this.dropImgs?.length) await this.ctx.storage.delete(this.dropImgs.splice(0));
     await this.ctx.storage.put("state", s);
+    await this.syncOpen();
     const { emptyMs, maxMs } = lifetime(s);
     const times = [s.createdAt + maxMs];
     if (s.game === "maexchen" && s.mx?.botAt) times.push(s.mx.botAt);
@@ -653,12 +656,28 @@ export class PartyRoom extends DurableObject {
     const next = Math.min(...times);
     if ((await this.ctx.storage.getAlarm()) !== next) await this.ctx.storage.setAlarm(next);
   }
+  /** Eintrag in „Gerade offen“ nachziehen – nur wenn sich etwas Sichtbares geändert hat. */
+  async syncOpen() {
+    const s = this.s;
+    if (!s?.code) return;
+    const info = openInfo(s, { online: this.sockets().length, gameName: GAMES[s.game] });
+    const sig = info ? JSON.stringify(info) : "";
+    const now = Date.now();
+    if (sig === this.openSig && (!sig || now - (this.openAt || 0) < OPEN_REFRESH_MS)) return;
+    try {
+      if (info) await putOpenRoom(this.env, s.code, info);
+      else await dropOpenRoom(this.env, s.code);
+      this.openSig = sig;
+      this.openAt = now;
+    } catch {}
+  }
   async alarm() {
     const s = this.s;
     if (!s) return;
     const now = Date.now();
     const { emptyMs, maxMs } = lifetime(s);
     if (now >= s.createdAt + maxMs || (s.emptySince && now >= s.emptySince + emptyMs)) {
+      await dropOpenRoom(this.env, s.code).catch(() => {});
       await this.ctx.storage.deleteAll();
       this.s = null;
       for (const ws of this.ctx.getWebSockets()) {
@@ -1081,6 +1100,11 @@ export class PartyRoom extends DurableObject {
       if (isHost) s.hostPlayer = p.id;
       this.setAtt(ws, { role: "player", playerId: p.id, host: isHost });
       return { playerId: p.id, token: p.token, host: isHost };
+    },
+    // Spielleitung: Raum in „Gerade offen“ zeigen oder verstecken
+    listed(ws, { on }) {
+      this.requireHost(ws);
+      this.s.listed = !!on;
     },
     // Spielleitung: Übernahme eines Gast-Platzes erlauben oder ablehnen
     claimAnswer(ws, { id, ok }) {

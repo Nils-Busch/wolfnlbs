@@ -780,3 +780,15 @@ body.gp-reacting #app.gp-player { padding-bottom: 88px; }
 .gp-claim .row { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: .5rem; }
 .gp-claim .ghost { color: #16201b; box-shadow: inset 0 0 0 1px rgba(22, 32, 27, .25); background: transparent; }
 @media (prefers-reduced-motion: reduce) { .gp-claim-av .gp-av, .gp-claim { animation: none; } }
+
+/* Gerade offen auf der Startseite der Gruppenspiele */
+.gp-offen { margin: 1rem 0; }
+.gp-listed { display: flex; align-items: center; gap: .6rem; width: fit-content; max-width: 100%; text-align: left; margin: .8rem auto .3rem; font-size: .92rem; color: var(--muted, inherit); cursor: pointer; }
+.gp-listed input { width: 1.1rem; height: 1.1rem; accent-color: var(--yellow, #f2b705); }
+.gp-offen .vh-offen { background: var(--panel); color: var(--text); border-radius: var(--radius, 16px); box-shadow: inset 0 0 0 1px var(--line); padding: 1.1rem 1.25rem 1.25rem; }
+.gp-offen .vo-title { color: var(--text); }
+.gp-offen .vo-room { background: var(--panel2); }
+.gp-offen .vo-state { color: var(--muted); }
+.gp-offen .vo-av { box-shadow: 0 0 0 2px var(--panel2); }
+.gp-offen .vo-room.lobby .vo-go { background: var(--yellow, #f2b705); color: #16201b; }
+.gp-offen .vo-room:not(.lobby) .vo-go { color: var(--text); box-shadow: inset 0 0 0 1.5px var(--line); }

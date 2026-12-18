@@ -241,3 +241,17 @@
   window.VHHead.show = headShow;
   window.VHHead.cache = headCache;
 })();
+
+/* „Gerade offen“: Liste offener Gruppenspiele und Punkt am Reiter Spielegalerie.
+   Wird auf jeder Seite mit Kopfzeile nachgeladen, damit nichts den Seitenaufbau bremst. */
+(function () {
+  function add() {
+    if (window.VHOffen || !document.querySelector('.vh-header') || document.querySelector('script[src="/shared/offen.js"]')) return;
+    var s = document.createElement('script');
+    s.src = '/shared/offen.js';
+    s.async = true;
+    document.head.appendChild(s);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add);
+  else add();
+})();

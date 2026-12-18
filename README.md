@@ -154,6 +154,12 @@ Wer sein Handy neu lädt, landet wieder auf seinem Platz.
     „Stopp!“ verkürzt auf 10 Sekunden. Antworten mit falschem Anfangsbuchstaben zählen
     automatisch nicht, Unsinn wird am Handy angezweifelt (ab der Hälfte der Stimmen ungültig).
     Punkte: 20 als Einzige, 10 eigene Idee, 5 doppelt.
+  - **Gerade offen** – Gruppenspiel-Räume (inkl. Kniffel), in denen jemand verbunden ist, erscheinen
+    für alle mit Zugang auf der Startseite (Tafelzeile), in der Spielegalerie und auf der
+    Gruppenspiele-Startseite; dazu ein grüner Punkt am Reiter „Spielegalerie“. Die Räume tragen sich
+    selbst in die D1-Tabelle `open_rooms` ein und wieder aus (`worker/src/spiele/openRooms.js`,
+    legt sich selbst an), API `GET /api/spiele/party/open`, Anzeige `shared/offen.js` (lädt
+    `theme.js` nach). Die Spielleitung kann den Raum im Warteraum ausblenden.
   - **Plätze schützen** (Gruppenspiele, Kniffel, Quiz, WoWölfe, Duelle) – beim Verbinden gibt der
     Worker dem Spielraum die Konto-ID aus dem Anmelde-Cookie mit (`worker/src/konto/roomUser.js`,
     Header `X-VH-Room-User`; ein mitgeschickter Header vom Gerät wird verworfen).

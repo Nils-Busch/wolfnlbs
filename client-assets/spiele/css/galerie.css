@@ -144,3 +144,6 @@
   .g-desc { grid-column: 2; }
   .g-name { font-size: 1.35rem; }
 }
+
+/* Gerade offen: über den Spielen, nur wenn etwas offen ist */
+.gal-offen { max-width: 720px; margin: 0 auto 2rem; scroll-margin-top: 90px; }

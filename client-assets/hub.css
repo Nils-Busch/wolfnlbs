@@ -216,3 +216,4 @@ a.tafel-line[data-tafel="vorschlag"] { color: #f6d96b; }
 
 .hub-body .vh-footer { padding: 2rem 1rem 0; }
 .hub-body .vh-footer .vh-install { color: var(--vh-club); }
+a.tafel-line[data-tafel="offen"] { color: #8fe0b0; }

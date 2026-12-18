@@ -272,6 +272,7 @@
         </div>
         <p class="error" id="startErr">${esc(err)}</p>
       </form>
+      ${pre ? '' : '<div class="gp-offen" data-offen hidden></div>'}
       ${weiterHtml(params.get('fortsetzen'))}
       <h2 class="gp-sub">Neuen Raum eröffnen</h2>
       <div class="gp-games">${GAME_CARDS.map(([g, t, d, tag]) => `
@@ -286,6 +287,7 @@
     app.querySelectorAll('[data-create]').forEach((b) => (b.onclick = () => create(b.dataset.create)));
     app.querySelectorAll('[data-create-tv]').forEach((b) => (b.onclick = () => create(b.dataset.createTv, true)));
     bindWeiter();
+    if (window.VHOffen) VHOffen.refresh();
     app.querySelector('#joinForm').onsubmit = (e) => {
       e.preventDefault();
       const f = e.target;
@@ -550,7 +552,7 @@
         </div>
         ${TEAM_GAMES.has(s.game) && s.players.length ? teamsHtml(s, { canMove: true, kick: true }) : `<div class="gp-people">${s.players.length ? s.players.map((p) => `<span class="gp-chip ${p.connected ? '' : 'off'}" data-k="c${p.id}">${av(p)}<b>${pname(p)}</b><button class="x" data-kick="${p.id}" title="Entfernen">✕</button></span>`).join('') : '<p class="muted">Noch niemand da. Scannt den Code!</p>'}</div>`}
         ${gamePicker(s)}
-        ${settingsHtml(s)}
+        ${settingsHtml(s)}${listedHtml(s)}
         ${eveningTable(s)}
       </div>`;
       foot = `<button class="big" data-host="start" ${s.players.length < (TEAM_GAMES.has(s.game) ? 4 : 2) ? 'disabled' : ''}>${ICON[s.game]} ${esc(s.gameName)} starten</button>${s.evening ? '<button class="ghost" data-host="finale">Siegerehrung</button>' : ''}`;
@@ -691,7 +693,11 @@
       <label>Sekunden zum Schreiben <input type="number" name="seconds" min="30" max="300" step="15" value="${s.settings.seconds}"></label>
       <div class="cats">${s.categoriesAll.map((c) => `<label class="cat ${s.settings.categories.includes(c) ? 'on' : ''}"><input type="checkbox" name="cat" value="${esc(c)}" ${s.settings.categories.includes(c) ? 'checked' : ''}>${esc(c)}</label>`).join('')}</div></form>`;
   }
+  // Spielleitung: Raum in „Gerade offen“ zeigen (Startseite, Spielegalerie)
+  const listedHtml = (s) => `<label class="gp-listed"><input type="checkbox" data-listed ${s.listed === false ? '' : 'checked'}> In „Gerade offen“ zeigen, damit andere dazukommen können</label>`;
   function bindSettings() {
+    const l = document.querySelector('[data-listed]');
+    if (l) l.onchange = () => act('listed', { on: l.checked });
     const f = document.getElementById('setForm');
     if (!f) return;
     f.onchange = () => {
@@ -1429,7 +1435,7 @@
         <div><p class="muted small">Freunde scannen den QR-Code oder öffnen <b>${esc(location.host)}/spiele/gruppe</b> und geben den Code ein.</p>
         <button class="ghost small" data-share>Einladung teilen</button></div></div>` : '<p class="muted">Gleich geht’s los – die Spielleitung startet.</p>'}
       ${TEAM_GAMES.has(s.game) ? teamsHtml(s, { canMove: host, kick: host }) : `<div class="gp-people">${P.map((p) => `<span class="gp-chip ${p.connected ? '' : 'off'}" data-k="c${p.id}">${av(p)}<b>${pname(p)}</b>${p.id === s.hostPlayer ? ' <span class="crown" title="Spielleitung"></span>' : ''}${host && p.id !== s.me.id ? `<button class="x" data-kick="${p.id}" title="Entfernen">✕</button>` : ''}</span>`).join('')}</div>`}
-      ${host ? `${gamePicker(s)}${settingsHtml(s)}<button class="big" data-host="start" ${P.length < (TEAM_GAMES.has(s.game) ? 4 : 2) ? 'disabled' : ''}>${P.length < (TEAM_GAMES.has(s.game) ? 4 : 2) ? 'Warte auf Mitspielende …' : `${ICON[s.game]} ${esc(s.gameName)} starten`}</button>
+      ${host ? `${gamePicker(s)}${settingsHtml(s)}${listedHtml(s)}<button class="big" data-host="start" ${P.length < (TEAM_GAMES.has(s.game) ? 4 : 2) ? 'disabled' : ''}>${P.length < (TEAM_GAMES.has(s.game) ? 4 : 2) ? 'Warte auf Mitspielende …' : `${ICON[s.game]} ${esc(s.gameName)} starten`}</button>
         ${s.evening ? '<button class="ghost" data-host="finale">Siegerehrung</button>' : ''}
         ${key ? `<p class="muted small center"><a href="/spiele/gruppe/#host=${esc(s.code)}&k=${encodeURIComponent(key)}" target="_blank" rel="noopener">Zusätzlich auf einem Fernseher zeigen</a></p>` : ''}` : ''}
       ${eveningTable(s)}

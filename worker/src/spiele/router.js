@@ -4,6 +4,7 @@ export { Wordle } from "./wordle.js";
 export { PartyRoom } from "./partyRoom.js";
 
 import { withRoomUser } from "../konto/roomUser.js";
+import { listOpenRooms } from "./openRooms.js";
 import { games as DUEL_GAMES } from "./rules.js";
 import { recordResult, dailyBoard, backfillIfEmpty, myStats } from "./dailyStats.js";
 import { resolveName, NameError } from "./names.js";
@@ -182,6 +183,11 @@ async function handleParty(request, env, path) {
     const saved = await loadPaused(env, normPauseCode(decodeURIComponent(pinfo[1])));
     if (!saved) return json({ exists: false });
     return json({ exists: true, title: saved.title, names: saved.names, updated: saved.updated_at, expires: saved.expires_at });
+  }
+  // „Gerade offen“: Gruppenspiel-Räume, in denen gerade jemand ist (für alle mit Zugang)
+  if (path === "/party/open" && request.method === "GET") {
+    const rooms = await listOpenRooms(env).catch(() => []);
+    return json({ rooms });
   }
   const ws = path.match(/^\/party\/([^/]+)\/ws$/);
   if (ws) {

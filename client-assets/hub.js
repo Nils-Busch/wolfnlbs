@@ -59,6 +59,22 @@
   set(line('date'), dateText);
   set(line('daily'), solved === 7 ? 'Alle 7 Rätsel gelöst' : solved ? `Rätsel: ${solved} von 7 gelöst` : '7 neue Tagesrätsel');
 
+  // Offene Gruppenspiele: eigene Zeile auf der Tafel (Liste kommt von /shared/offen.js)
+  let offenSig = '';
+  addEventListener('vh-offen', (e) => {
+    const rooms = e.detail || [];
+    const el = line('offen');
+    if (!el) return;
+    const text = !rooms.length ? '' : rooms.length === 1 ? `${rooms[0].gameName} ${rooms[0].host ? 'bei ' + rooms[0].host + ' ' : ''}ist offen` : `${rooms.length} Gruppenspiele sind offen`;
+    if (text === offenSig) return;
+    const first = !offenSig;
+    offenSig = text;
+    el.hidden = !rooms.length;
+    if (!rooms.length) return;
+    el.href = rooms.length === 1 ? `/spiele/gruppe/?room=${encodeURIComponent(rooms[0].code)}` : '/spiele/#offen';
+    set(el, text, first);
+  });
+
   // Beim ersten Besuch am Tag werden die Buchstaben sichtbar gesteckt
   if (Daily.store.get('hub-tafel') !== d) {
     tafel.classList.add('stecken');
