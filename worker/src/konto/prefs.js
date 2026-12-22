@@ -1,5 +1,5 @@
 // Persönliche Einstellungen am Konto. Bisher nur das Aussehen
-// (siehe /shared/theme.js): Farbthema, Abendmodus, Schrift, Größe, Animationen.
+// (siehe /shared/theme.js): Farbthema, Abendmodus, Schrift, Größe, Animationen, Drehen am Handy.
 // Unbekannte Werte fallen auf den Standard zurück, damit nichts Fremdes in der
 // Datenbank landet.
 
@@ -9,6 +9,7 @@ export const LOOK_OPTIONS = {
   font: ["play", "calm"],
   size: ["m", "l"],
   motion: ["full", "less"],
+  turn: ["hold", "free"],
 };
 
 /** Aussehen prüfen; null, wenn gar nichts Brauchbares kommt. */

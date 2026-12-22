@@ -135,6 +135,13 @@
   .gal-wimpel .wimpel { width: min(19rem, 90%); }
   .gal-list { grid-template-columns: 1fr; }
 }
+/* Große Handys quer, Falt-Handys, kleine Tablets: zwei Spalten statt gestreckter Karten */
+@media (min-width: 600px) and (max-width: 720px) {
+  .gal-list { grid-template-columns: 1fr 1fr; }
+  .gal-list .g { grid-template-columns: 3.2rem minmax(0, 1fr); column-gap: .75rem; }
+  .gal-list .g-icon { grid-row: span 2; width: 3.2rem; height: 3.2rem; padding: .4rem; }
+  .gal-list .g-meta { grid-column: 2; text-align: left; }
+}
 @media (max-width: 520px) {
   .steine { gap: .3rem; }
   .stein { min-width: 2.5rem; height: 2.5rem; padding: 0 .5rem; font-size: 1.02rem; }

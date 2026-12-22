@@ -456,6 +456,16 @@ auch den Reiter **Konto → Aussehen**:
 - **Abends:** Thema behalten oder dunkel, sobald das Gerät auf dunkel umstellt.
 - **Überschriften** schmal oder breit, **Schriftgröße** normal oder groß, **Animationen** alle
   oder weniger (Konfetti, Würfelrollen & Co. bleiben dann still).
+- **Handy quer:** „Hochkant halten“ (Standard) oder „Frei drehen“. Liegt ein Handy quer, zeigt
+  jede Seite einen Hinweis mit „Diesmal quer nutzen“ (gilt bis der Tab zu ist). Als installierte
+  App sperrt Android zusätzlich die Drehung; iPhones erlauben Webseiten das nicht. Montagsmaler
+  erlaubt quer (`VHLook.allowTurn(true)`).
+
+**Layout nach Größe:** Ab 761 px Breite (Tablet, Laptop, PC) stehen die Bereiche oben in der
+Kopfzeile; zwischen 761 und 1100 px wird sie enger (Aussehen nur als Symbol, kurzer Name). Am
+Handy (bis 760 px) hat die Kopfzeile eine Zeile (Logo, Aussehen, Konto-Avatar), die Bereiche sitzen
+als Fußleiste mit Symbolen unten. In Spielräumen und beim Tippen ist die Fußleiste weg. Symbole und
+Kurznamen setzt `VHHead()` in `theme.js` vor dem ersten Bild ein, die Seiten liefern nur Text.
 
 Die Wahl liegt im Browser und – mit Konto – zusätzlich am Konto (`PUT /api/konto/prefs`), gilt
 also auf allen Geräten, mit denen man angemeldet ist. `client-assets/shared/theme.js` steht in

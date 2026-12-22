@@ -99,6 +99,12 @@
     toast.t = setTimeout(() => t.classList.remove('show'), 3200);
   }
 
+  /* ---------- Handy: Fußleiste im Spielraum aus, Montagsmaler darf quer ---------- */
+  function roomMode(s) {
+    document.documentElement.classList.toggle('vh-immersive', !!s);
+    if (window.VHLook && window.VHLook.allowTurn) window.VHLook.allowTurn(!!s && s.game === 'draw');
+  }
+
   /* ---------- Plätze übernehmen ---------- */
   // Warten auf die Spielleitung (Gast-Platz von einem neuen Gerät)
   function renderClaimWait(seat) {
@@ -253,6 +259,7 @@
     ['explain', 'Erklärbär', 'Begriffe gegen die Uhr erklären, ohne die fünf verbotenen Wörter zu sagen. Das andere Team liest mit und drückt „Verboten!“.', 'Teams ab 4 Personen'],
   ];
   function renderStart(err = '') {
+    roomMode(null);
     reactTray(null);
     claimCard(null);
     G.mode = 'start';
@@ -431,7 +438,7 @@
     G.sock = new Sock(code, {
       onOpen: async () => { G.connected = true; const r = await G.sock.emit('host', { hostKey: key }); if (!r.ok) { G.sock.closed = true; renderStart(r.error); } },
       onClose: () => { G.connected = false; },
-      onState: (s) => { clock.sync(s.serverNow); G.s = s; notePause(s); renderHost(); claimCard(s); },
+      onState: (s) => { clock.sync(s.serverNow); G.s = s; notePause(s); roomMode(s); renderHost(); claimCard(s); },
       onGone: () => renderStart('Der Raum ist abgelaufen.'),
     });
   }
@@ -1395,7 +1402,7 @@
         history.replaceState(null, '', '/spiele/gruppe/?room=' + code);
       },
       onClose: () => { G.connected = false; },
-      onState: (s) => { clock.sync(s.serverNow); const prev = G.s; G.s = s; notePause(s); renderPlayer(prev); claimCard(s); },
+      onState: (s) => { clock.sync(s.serverNow); const prev = G.s; G.s = s; notePause(s); roomMode(s); renderPlayer(prev); claimCard(s); },
       onEvent: (e, p) => {
         if (e === 'claim') {
           if (!p?.ok) { G.sock.closed = true; store.del('gp-join-' + code); return renderStart('Die Spielleitung hat die Übernahme abgelehnt.'); }

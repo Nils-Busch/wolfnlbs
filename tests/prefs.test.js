@@ -4,8 +4,8 @@ import { cleanLook, parsePrefs, LOOK_OPTIONS } from "../worker/src/konto/prefs.j
 import { readFileSync } from "node:fs";
 
 test("Aussehen: nur bekannte Werte, Rest fällt auf Standard zurück", () => {
-  assert.deepEqual(cleanLook({ theme: "nacht", night: "auto", font: "calm", size: "l", motion: "less" }), { theme: "nacht", night: "auto", font: "calm", size: "l", motion: "less" });
-  assert.deepEqual(cleanLook({ theme: "<script>", size: "xxl", extra: 1 }), { theme: "vereinsheim", night: "off", font: "play", size: "m", motion: "full" });
+  assert.deepEqual(cleanLook({ theme: "nacht", night: "auto", font: "calm", size: "l", motion: "less", turn: "free" }), { theme: "nacht", night: "auto", font: "calm", size: "l", motion: "less", turn: "free" });
+  assert.deepEqual(cleanLook({ theme: "<script>", size: "xxl", extra: 1 }), { theme: "vereinsheim", night: "off", font: "play", size: "m", motion: "full", turn: "hold" });
   assert.equal(cleanLook(null), null);
   assert.equal(cleanLook("nacht"), null);
   assert.equal(cleanLook([1, 2]), null);

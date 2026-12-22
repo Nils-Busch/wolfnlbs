@@ -179,7 +179,8 @@
 .gp .small { font-size: .88rem; margin: 0; }
 .gp-toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; z-index: 90; background: #f3f1e8; color: #16201b; font-weight: 700; padding: .7rem 1.1rem; border-radius: 999px; box-shadow: 0 10px 30px rgba(0, 0, 0, .4); pointer-events: none; transition: opacity .25s, transform .3s var(--ease-hop); }
 .gp-toast.show { opacity: 1; transform: translate(-50%, 0); }
-@media (max-width: 760px) { .gp-games { grid-template-columns: 1fr; } .wwe-bars .b { grid-template-columns: auto 5rem 1fr auto; } }
+@media (max-width: 599px) { .gp-games { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .wwe-bars .b { grid-template-columns: auto 5rem 1fr auto; } }
 /* Wiederholtes Zeichnen derselben Phase (z. B. neue Stimme) ohne Einflug-Animationen */
 .gp-host.calm .gp-chip, .gp-host.calm .slf-table tbody tr, .gp-host.calm .gp-tiles span, .gp-host.calm .gp-qr { animation: none; }
 
@@ -792,3 +793,5 @@ body.gp-reacting #app.gp-player { padding-bottom: 88px; }
 .gp-offen .vo-av { box-shadow: 0 0 0 2px var(--panel2); }
 .gp-offen .vo-room.lobby .vo-go { background: var(--yellow, #f2b705); color: #16201b; }
 .gp-offen .vo-room:not(.lobby) .vo-go { color: var(--text); box-shadow: inset 0 0 0 1.5px var(--line); }
+/* Eingabe-Felder nicht über die ganze Tablet-Breite ziehen */
+.gp-join .row, .gp-weiter form { max-width: 36rem; }

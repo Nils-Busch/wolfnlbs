@@ -14,6 +14,7 @@
     ['font', 'Überschriften', [['play', 'Schmal'], ['calm', 'Breit']]],
     ['size', 'Schriftgröße', [['m', 'Normal'], ['l', 'Groß']]],
     ['motion', 'Animationen', [['full', 'Alle'], ['less', 'Weniger']]],
+    ['turn', 'Handy quer', [['hold', 'Hochkant halten'], ['free', 'Frei drehen']]],
   ];
   var boxes = [];
 

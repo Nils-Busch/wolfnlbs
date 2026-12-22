@@ -73,8 +73,9 @@
     font: ['play', 'calm'],   // schmal (Barlow Condensed) oder breit (Barlow) für Überschriften
     size: ['m', 'l'],         // normal oder groß
     motion: ['full', 'less'], // alle Animationen oder weniger
+    turn: ['hold', 'free'],   // Handy: Hochformat halten oder frei drehen
   };
-  var DEFAULTS = { theme: 'vereinsheim', night: 'off', font: 'play', size: 'm', motion: 'full' };
+  var DEFAULTS = { theme: 'vereinsheim', night: 'off', font: 'play', size: 'm', motion: 'full', turn: 'hold' };
 
   function clean(p) {
     var out = {};
@@ -129,6 +130,8 @@
     root.setAttribute('data-font', prefs.font);
     root.setAttribute('data-motion', prefs.motion);
     root.setAttribute('data-size', prefs.size);
+    root.setAttribute('data-turn', prefs.turn);
+    turnLock();
     root.style.fontSize = prefs.size === 'l' ? '112.5%' : '';
     root.style.colorScheme = t.dark ? 'dark' : '';
     var st = document.getElementById('vh-look-css');
@@ -142,6 +145,61 @@
     } else if (st) st.textContent = '';
     metaColor();
   }
+  /* ---------- Hochformat halten (Handys) ----------
+     Webseiten dürfen die Drehung nur als installierte App sperren (Android).
+     Überall sonst zeigt ein Hinweis „Handy hochkant halten“, sobald ein Handy
+     quer liegt. Seiten, auf denen quer sinnvoll ist (Montagsmaler), erlauben es
+     mit VHLook.allowTurn(true). */
+  var TURN_MQ = '(orientation: landscape) and (max-height: 500px) and (pointer: coarse)';
+  var turnAllowed = false;
+  function turnLock() {
+    var o = screen.orientation;
+    if (!o || !o.lock || !mm) return;
+    var phone = Math.min(screen.width, screen.height) < 500;
+    var app = mm('(display-mode: standalone)').matches || mm('(display-mode: fullscreen)').matches;
+    if (!phone || !app) return;
+    try {
+      if (prefs.turn === 'hold' && !turnAllowed) o.lock('portrait').catch(function () {});
+      else if (o.unlock) o.unlock();
+    } catch (e) {}
+  }
+  var TURN_CSS =
+    '.vh-turn{display:none}' +
+    '@media ' + TURN_MQ + '{html[data-turn=hold]:not(.vh-turn-ok):not(.vh-turn-page) .vh-turn{display:grid}}' +
+    '.vh-turn{position:fixed;inset:0;z-index:2147483000;place-items:center;padding:1.5rem;text-align:center;' +
+    'background:var(--vh-board,#e6ebe3);color:var(--vh-ink,#16201b);font:600 1.05rem/1.4 var(--vh-body,system-ui,sans-serif)}' +
+    '.vh-turn svg{width:64px;height:64px;margin:0 auto .8rem;display:block;color:var(--vh-club,#1f6b4a);animation:vh-turn-r 2.4s ease-in-out infinite}' +
+    '@keyframes vh-turn-r{0%,25%{transform:rotate(-90deg)}55%,100%{transform:rotate(0)}}' +
+    '.vh-turn p{margin:0 0 .3rem}.vh-turn small{display:block;font-weight:400;opacity:.75;margin-bottom:1rem}' +
+    '.vh-turn button{font:inherit;font-size:.92rem;padding:.55rem 1rem;border-radius:999px;border:1.5px solid currentColor;background:transparent;color:inherit;cursor:pointer}' +
+    '@media (prefers-reduced-motion: reduce){.vh-turn svg{animation:none}}' +
+    'html[data-motion=less] .vh-turn svg{animation:none}';
+  function turnHint() {
+    if (document.querySelector('.vh-turn') || !document.body) return;
+    try { if (sessionStorage.getItem('vh-turn-ok')) root.classList.add('vh-turn-ok'); } catch (e) {}
+    var st = document.createElement('style');
+    st.textContent = TURN_CSS;
+    document.head.appendChild(st);
+    var d = document.createElement('div');
+    d.className = 'vh-turn';
+    d.setAttribute('role', 'status');
+    d.innerHTML = '<div><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="4" width="20" height="40" rx="4"/><path d="M21 38h6"/></svg>' +
+      '<p>Bitte das Handy hochkant halten</p><small>Das Vereinsheim ist fürs Hochformat gebaut. Unter „Aussehen“ kannst du das abschalten.</small>' +
+      '<button type="button">Diesmal quer nutzen</button></div>';
+    d.querySelector('button').onclick = function () {
+      root.classList.add('vh-turn-ok');
+      try { sessionStorage.setItem('vh-turn-ok', '1'); } catch (e) {}
+    };
+    document.body.appendChild(d);
+  }
+  document.addEventListener('DOMContentLoaded', turnHint);
+  // Am Handy: Fußleiste ausblenden, solange getippt wird (sonst sitzt sie über der Tastatur)
+  document.addEventListener('focusin', function (e) {
+    var t = e.target;
+    if (t && (t.tagName === 'TEXTAREA' || t.isContentEditable || (t.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|range|color|file)$/.test(t.type)))) root.classList.add('vh-typing');
+  });
+  document.addEventListener('focusout', function () { root.classList.remove('vh-typing'); });
+
   function metaColor() {
     var m = document.querySelector('meta[name="theme-color"]');
     if (!m) return;
@@ -195,6 +253,11 @@
     },
     onChange: function (fn) { listeners.push(fn); },
   };
+  api.allowTurn = function (on) {
+    turnAllowed = !!on;
+    root.classList.toggle('vh-turn-page', turnAllowed);
+    turnLock();
+  };
   window.VHLook = api;
 
   apply();
@@ -215,7 +278,19 @@
   // Bild. So springt die Kopfzeile beim Seitenwechsel nicht von „Anmelden“ auf
   // den Namen. /shared/account-link.js prüft danach beim Server nach.
   function headShow(a, v) {
-    a.textContent = v ? v.name : 'Anmelden';
+    a.textContent = '';
+    if (v) {
+      var ini = String(v.name || '?').trim().split(/\s+/);
+      var av = document.createElement('span');
+      av.className = 'vh-acc-av';
+      av.setAttribute('aria-hidden', 'true');
+      av.textContent = (ini.length > 1 ? Array.from(ini[0])[0] + Array.from(ini[ini.length - 1])[0] : Array.from(ini[0]).slice(0, 2).join('')).toUpperCase();
+      a.appendChild(av);
+    }
+    var nm = document.createElement('span');
+    nm.className = v ? 'vh-acc-name' : 'vh-acc-login';
+    nm.textContent = v ? v.name : 'Anmelden';
+    a.appendChild(nm);
     a.title = v ? 'Mein Konto' : '';
     var p = (v && v.pending) || 0, f = (v && v.fb) || 0;
     a.href = p > 0 ? '/konto/#users' : f > 0 ? '/konto/#feedback' : '/konto/';
@@ -234,10 +309,43 @@
     } catch (er) {}
     return null;
   }
+  // Symbole und Kurznamen für die Fußleiste am Handy (die Seiten liefern nur Text)
+  var NAV = [
+    ['/woelfe', 'WoWölfe', '<path d="M19.5 14.6A8 8 0 1 1 9.4 4.5a6.5 6.5 0 0 0 10.1 10.1z"/><path d="M16.5 4.5v3M15 6h3"/>'],
+    ['/quiz', 'Quiz', '<path d="M4.5 5h15v10.5H10L5.5 19.5V15.5h-1z"/><path d="M10 8.6a2.1 2.1 0 1 1 2.8 2c-.5.2-.8.6-.8 1.1v.3"/><path d="M12 14.2v.1"/>'],
+    ['/spiele', 'Spiele', '<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M8.6 8.6h.01M15.4 8.6h.01M12 12h.01M8.6 15.4h.01M15.4 15.4h.01" stroke-width="2.8"/>'],
+    ['/raetsel', 'Rätsel', '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M14 16.5l2 2 3.5-4"/>'],
+    ['/tischtennis', 'Turniere', '<path d="M8 4.5h8V9a4 4 0 0 1-8 0z"/><path d="M8 6.5H5.5a2.5 2.5 0 0 0 2.6 3.4M16 6.5h2.5a2.5 2.5 0 0 1-2.6 3.4M12 13v3.5M9 20h6M10 16.5h4"/>'],
+  ];
+  var svg = function (cls, d) { return '<svg class="' + cls + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + d + '</svg>'; };
+  function headNav(h) {
+    var nav = h.querySelector('nav');
+    if (nav && !nav.dataset.vhNav) {
+      nav.dataset.vhNav = '1';
+      nav.setAttribute('aria-label', 'Bereiche');
+      nav.style.setProperty('--n', String(nav.children.length || 5));
+      Array.prototype.forEach.call(nav.querySelectorAll('a'), function (a) {
+        var href = a.getAttribute('href') || '';
+        var hit = NAV.filter(function (n) { return href.indexOf(n[0]) === 0; })[0];
+        var full = a.textContent.trim();
+        a.innerHTML = (hit ? svg('vh-nav-ic', hit[2]) : '') + '<span class="vh-nav-txt">' + full.replace(/[&<]/g, '') + '</span>' +
+          '<span class="vh-nav-short" aria-hidden="true">' + (hit ? hit[1] : full).replace(/[&<]/g, '') + '</span>';
+        if (a.classList.contains('is-active')) a.setAttribute('aria-current', 'page');
+      });
+    }
+    var b = h.querySelector('.vh-look-btn');
+    if (b && !b.querySelector('svg')) {
+      b.innerHTML = svg('vh-look-ic', '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1 0 1.6-.8 1.3-1.7-.3-1 .3-1.8 1.3-1.8h2a3.9 3.9 0 0 0 3.9-3.9c0-5-3.8-9.6-8.5-9.6z"/><path d="M7.8 11.2h.01M10.2 7.6h.01M14.4 7.6h.01" stroke-width="2.6"/>') + '<span class="vh-look-txt">Aussehen</span>';
+    }
+  }
   window.VHHead = function () {
-    var a = document.querySelector('.vh-header .vh-account');
+    var h = document.querySelector('.vh-header');
+    if (!h) return;
+    headNav(h);
+    var a = h.querySelector('.vh-account');
     if (a) headShow(a, headCache());
   };
+  window.VHHead.nav = headNav;
   window.VHHead.show = headShow;
   window.VHHead.cache = headCache;
 })();

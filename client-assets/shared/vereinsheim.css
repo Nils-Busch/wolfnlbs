@@ -194,18 +194,81 @@ a { color: inherit; }
 }
 .vh-header nav + .vh-account { margin-left: 0; }
 
-@media (max-width: 760px) {
-  .vh-header { flex-wrap: wrap; gap: 0 1rem; padding-top: .5rem; }
-  .vh-header nav {
-    order: 3; flex-basis: 100%; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none;
-    gap: 1.25rem; min-height: 2.6rem; padding-right: 1.5rem;
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 2rem), transparent);
-    mask-image: linear-gradient(90deg, #000 calc(100% - 2rem), transparent);
-  }
-  .vh-header nav::-webkit-scrollbar { display: none; }
-  .vh-header nav a { white-space: nowrap; font-size: .95rem; }
-  .vh-header .vh-account { margin-left: auto; }
+/* Symbole und Kurznamen gibt es nur in der Fußleiste am Handy */
+.vh-header nav .vh-nav-ic, .vh-header nav .vh-nav-short { display: none; }
+.vh-header { gap: clamp(1rem, 2.4vw, 2rem); }
+.vh-header nav { gap: clamp(.9rem, 1.9vw, 1.6rem); }
+
+/* Konto: Kreis mit Initialen und Name */
+.vh-acc-av {
+  display: inline-grid; place-items: center; flex: none;
+  width: 1.9rem; height: 1.9rem; border-radius: 50%;
+  background: var(--vh-club); color: #fff;
+  font: 700 .72rem/1 var(--vh-body); letter-spacing: .02em;
 }
+.vh-acc-name { max-width: 11rem; overflow: hidden; text-overflow: ellipsis; }
+.vh-header .vh-account:hover .vh-acc-av { text-decoration: none; }
+
+/* Aussehen: Farbpalette als Symbol */
+.vh-look-btn { display: inline-flex; align-items: center; gap: .4rem; }
+.vh-look-ic { width: 1.25rem; height: 1.25rem; flex: none; }
+
+/* Tablet und kleine Laptops: Kopfzeile enger, damit alles in eine Zeile passt */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .vh-header .vh-brand { font-size: 1.4rem; }
+  .vh-header nav a { font-size: .95rem; }
+  .vh-look-btn .vh-look-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .vh-look-ic { width: 1.4rem; height: 1.4rem; }
+  .vh-acc-name { max-width: 7.5rem; }
+  .vh-header .vh-look-btn + .vh-account { margin-left: 1rem; }
+}
+@media (min-width: 761px) and (max-width: 900px) {
+  .vh-header .vh-acc-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+
+/* ---------- Handy: Kopfzeile in einer Zeile, Bereiche als Fußleiste ---------- */
+@media (max-width: 760px) {
+  .vh-header { flex-wrap: nowrap; gap: .75rem; min-height: 3.4rem; padding-top: 0; padding-bottom: 0; }
+  .vh-header .vh-brand { font-size: 1.35rem; }
+  .vh-header nav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    display: grid; grid-template-columns: repeat(var(--n, 5), 1fr); gap: .1rem;
+    flex: none; align-self: auto; order: 0; min-height: 0; overflow: visible;
+    padding: .3rem max(.4rem, env(safe-area-inset-left)) calc(.3rem + env(safe-area-inset-bottom)) max(.4rem, env(safe-area-inset-right));
+    background: var(--vh-board); border-top: 1px solid var(--vh-line);
+    box-shadow: 0 -8px 24px var(--vh-shadow);
+    -webkit-mask-image: none; mask-image: none;
+    view-transition-name: vh-nav;
+  }
+  .vh-header nav a {
+    position: relative; flex-direction: column; justify-content: center; gap: .1rem;
+    min-height: 3.2rem; margin: 0; padding: .2rem 0; border: 0; border-radius: 14px;
+    font-size: .7rem; font-weight: 700; letter-spacing: .01em; white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .vh-header nav a:hover { border: 0; }
+  .vh-header nav .vh-nav-ic { display: block; width: 24px; height: 24px; padding: 3px 14px; box-sizing: content-box; border-radius: 999px; transition: background .2s, color .2s, transform .25s var(--vh-ease-hop, ease-out); }
+  .vh-header nav a:active .vh-nav-ic { transform: scale(.9); }
+  .vh-header nav .vh-nav-short { display: block; }
+  .vh-header nav .vh-nav-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .vh-header nav a.is-active { color: var(--vh-ink); }
+  .vh-header nav a.is-active .vh-nav-ic { background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }
+  .vh-header nav a.vh-live::after { position: absolute; top: .35rem; left: calc(50% + 12px); margin: 0; }
+  .vh-header .vh-acc-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .vh-header .vh-look-btn .vh-look-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .vh-look-ic { width: 1.5rem; height: 1.5rem; }
+  .vh-acc-av { width: 2.1rem; height: 2.1rem; }
+  .vh-header .vh-look-btn, .vh-header .vh-account { min-width: 2.75rem; min-height: 2.75rem; justify-content: center; }
+  .vh-header .vh-look-btn { margin-left: auto; }
+  .vh-header .vh-look-btn + .vh-account { margin-left: .25rem; }
+  .vh-header .vh-account { margin-left: auto; }
+  /* Platz für die Fußleiste */
+  body:has(.vh-header nav) { padding-bottom: calc(4.1rem + env(safe-area-inset-bottom)); }
+  /* In Spielräumen und beim Tippen ist die Fußleiste weg */
+  html.vh-immersive .vh-header nav, html.vh-typing .vh-header nav { display: none; }
+  html.vh-immersive body, html.vh-typing body { padding-bottom: 0; }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) { .vh-header nav .vh-nav-ic { transition: none; } }
 
 /* ---------- Wimpel (Filz, mit Emblem) – Startseite und Kopf der Bereichsseiten ---------- */
 .wimpel { width: 20rem; height: auto; display: block; overflow: visible; }
@@ -442,7 +505,6 @@ a { color: inherit; }
 .vh-header .vh-look-btn + .vh-account, .vh-header .vh-look-btn + .vh-guest-pill { margin-left: 1.4rem; }
 .vh-look-btn:hover { color: var(--vh-ink); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
 .vh-look-btn[aria-expanded="true"] { color: var(--vh-ink); }
-@media (max-width: 760px) { .vh-header .vh-look-btn { margin-left: auto; } .vh-header .vh-look-btn + .vh-account { margin-left: 1rem; } }
 
 .vh-look-pop {
   position: absolute; z-index: 90; width: min(360px, calc(100vw - 16px)); text-align: left;
@@ -517,3 +579,12 @@ a { color: inherit; }
 .vo-go:hover { filter: brightness(1.08); }
 .vo-go:focus-visible { outline: 3px solid var(--vh-yellow); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .vh-header nav a.vh-live::after, .vo-dot { animation: none; } }
+
+/* Abstände zwischen Aussehen und Konto (nach den Grundregeln oben, damit sie greifen) */
+@media (min-width: 761px) and (max-width: 1100px) { .vh-header .vh-look-btn + .vh-account { margin-left: 1rem; } }
+@media (max-width: 760px) { .vh-header .vh-look-btn + .vh-account, .vh-header .vh-look-btn + .vh-guest-pill { margin-left: .25rem; } }
+/* Handy: Zähler (wartende Konten, Rückmeldungen) als Punkt am Avatar */
+@media (max-width: 760px) {
+  .vh-header .vh-account { position: relative; }
+  .vh-header .vh-account .vh-badge { position: absolute; top: .1rem; right: -.15rem; min-width: 1.15rem; padding: 0 .3rem; font-size: .66rem; line-height: 1.15rem; text-align: center; box-shadow: 0 0 0 2px var(--vh-board); }
+}

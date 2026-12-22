@@ -50,6 +50,7 @@
       b.setAttribute('aria-expanded', 'false');
       b.textContent = 'Aussehen';
       header.insertBefore(b, header.querySelector('.vh-account, .vh-guest-pill'));
+      if (window.VHHead && window.VHHead.nav) window.VHHead.nav(header);
     }
     if (b.dataset.bound) return;
     b.dataset.bound = '1';
