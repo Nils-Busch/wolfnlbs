@@ -444,6 +444,8 @@
   }
 
   const joinUrl = () => `${location.origin}/spiele/gruppe/?room=${G.code}`;
+  // Adresse zum Abtippen: darf nach Punkt und Schrägstrich umbrechen (lange Worker-Adressen)
+  const siteAddr = (path) => esc(`${location.host}${path}`).replace(/([./])/g, '$1<wbr>');
   function qr(text) {
     if (typeof qrcode !== 'function') return '';
     const q = qrcode(0, 'M'); q.addData(text); q.make();
@@ -554,7 +556,7 @@
       body = `<div class="gp-lobby">
         <div class="gp-joininfo">
           <div class="gp-qr">${qr(joinUrl())}</div>
-          <div><p class="muted">Am Handy öffnen:</p><p class="url">${esc(location.host)}/spiele/gruppe</p><p class="muted">Code eingeben:</p>
+          <div><p class="muted">Am Handy öffnen:</p><p class="url">${siteAddr('/spiele/gruppe')}</p><p class="muted">Code eingeben:</p>
           <p class="gp-tiles">${[...s.code].map((c) => `<span>${esc(c)}</span>`).join('')}</p></div>
         </div>
         ${TEAM_GAMES.has(s.game) && s.players.length ? teamsHtml(s, { canMove: true, kick: true }) : `<div class="gp-people">${s.players.length ? s.players.map((p) => `<span class="gp-chip ${p.connected ? '' : 'off'}" data-k="c${p.id}">${av(p)}<b>${pname(p)}</b><button class="x" data-kick="${p.id}" title="Entfernen">✕</button></span>`).join('') : '<p class="muted">Noch niemand da. Scannt den Code!</p>'}</div>`}
@@ -1439,7 +1441,7 @@
       <div class="sh-code"><span class="muted">Raumcode</span><p class="gp-tiles small">${[...s.code].map((c) => `<span>${esc(c)}</span>`).join('')}</p></div>
       ${!host && s.evening ? `<p class="muted small">Als Nächstes: <b>${ICON[s.game]} ${esc(s.gameName)}</b></p>` : ''}
       ${host ? `<div class="sh-invite"><div class="gp-qr small">${qr(joinUrl())}</div>
-        <div><p class="muted small">Freunde scannen den QR-Code oder öffnen <b>${esc(location.host)}/spiele/gruppe</b> und geben den Code ein.</p>
+        <div><p class="muted small">Freunde scannen den QR-Code oder öffnen <b>${siteAddr('/spiele/gruppe')}</b> und geben den Code ein.</p>
         <button class="ghost small" data-share>Einladung teilen</button></div></div>` : '<p class="muted">Gleich geht’s los – die Spielleitung startet.</p>'}
       ${TEAM_GAMES.has(s.game) ? teamsHtml(s, { canMove: host, kick: host }) : `<div class="gp-people">${P.map((p) => `<span class="gp-chip ${p.connected ? '' : 'off'}" data-k="c${p.id}">${av(p)}<b>${pname(p)}</b>${p.id === s.hostPlayer ? ' <span class="crown" title="Spielleitung"></span>' : ''}${host && p.id !== s.me.id ? `<button class="x" data-kick="${p.id}" title="Entfernen">✕</button>` : ''}</span>`).join('')}</div>`}
       ${host ? `${gamePicker(s)}${settingsHtml(s)}${listedHtml(s)}<button class="big" data-host="start" ${P.length < (TEAM_GAMES.has(s.game) ? 4 : 2) ? 'disabled' : ''}>${P.length < (TEAM_GAMES.has(s.game) ? 4 : 2) ? 'Warte auf Mitspielende …' : `${ICON[s.game]} ${esc(s.gameName)} starten`}</button>
@@ -1465,7 +1467,7 @@
     }
     G.lastPhaseKey = key;
     const bodyKey = phaseKey(s, key);
-    const top = `<header class="gp-me">${av(s.me)}<b>${esc(s.me.name)}</b>${s.me.host ? '<span class="crown" title="Spielleitung"></span>' : ''}${TEAM_GAMES.has(s.game) ? teamTag(s.me.team) : ''}<span class="pts">${s.game === 'maexchen' ? `${s.mx?.lives?.[s.me.id] ?? s.settings.lives} Deckel` : TEAM_GAMES.has(s.game) ? '' : `${s.me.score} Pkt`}</span><span class="code">${esc(s.code)}</span><button type="button" class="gp-leave" data-leave title="Gruppe verlassen" aria-label="Gruppe verlassen">Verlassen</button></header>`;
+    const top = `<header class="gp-me">${av(s.me)}<b>${esc(s.me.name)}</b>${s.me.host ? '<span class="crown" title="Spielleitung"></span>' : ''}${TEAM_GAMES.has(s.game) ? teamTag(s.me.team) : ''}${s.phase === 'LOBBY' ? '<span class="pts"></span>' : `<span class="pts">${s.game === 'maexchen' ? `${s.mx?.lives?.[s.me.id] ?? s.settings.lives} Deckel` : TEAM_GAMES.has(s.game) ? '' : `${s.me.score} Pkt`}</span><span class="code">${esc(s.code)}</span>`}<button type="button" class="gp-leave" data-leave title="Gruppe verlassen" aria-label="Gruppe verlassen">Verlassen</button></header>`;
     let body = '';
     if (s.phase === 'LOBBY') {
       body = s.selfHost || s.me.host ? selfHostLobby(s) : `<div class="gp-wait"><p class="big">Du bist drin!</p><p class="muted">Als Nächstes: <b>${ICON[s.game]} ${esc(s.gameName)}</b></p><p class="muted">Gleich geht’s los – die Spielleitung startet am Bildschirm.</p><div class="gp-people">${s.players.map((p) => `<span class="gp-chip" data-k="c${p.id}">${av(p)}<b>${pname(p)}</b></span>`).join('')}</div>${eveningTable(s)}</div>`;
