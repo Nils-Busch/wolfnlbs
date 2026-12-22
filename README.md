@@ -461,6 +461,11 @@ auch den Reiter **Konto → Aussehen**:
   App sperrt Android zusätzlich die Drehung; iPhones erlauben Webseiten das nicht. Montagsmaler
   erlaubt quer (`VHLook.allowTurn(true)`).
 
+**Kein Doppeltipp-Zoom:** `theme.js` setzt überall `touch-action: manipulation` (Wischen und
+Zwei-Finger-Zoom bleiben, Doppeltipp vergrößert nicht mehr). Auf iPhone/iPad hängt es zusätzlich
+`maximum-scale=1` an den Viewport, damit beim Antippen kleiner Eingabefelder nicht hineingezoomt
+wird – iOS lässt das Fingerzoomen trotzdem zu, Android bekommt den Zusatz nicht.
+
 **Layout nach Größe:** Ab 761 px Breite (Tablet, Laptop, PC) stehen die Bereiche oben in der
 Kopfzeile; zwischen 761 und 1100 px wird sie enger (Aussehen nur als Symbol, kurzer Name). Am
 Handy (bis 760 px) hat die Kopfzeile eine Zeile (Logo, Aussehen, Konto-Avatar), die Bereiche sitzen

@@ -193,6 +193,26 @@
     document.body.appendChild(d);
   }
   document.addEventListener('DOMContentLoaded', turnHint);
+
+  /* ---------- Kein Zoom durch Doppeltippen ----------
+     „manipulation“ erlaubt Wischen und Zwei-Finger-Zoom, schaltet aber das
+     Vergrößern per Doppeltipp ab (und die kurze Klick-Verzögerung gleich mit).
+     Elemente mit eigener Regel (Spielfelder mit touch-action: none) behalten sie. */
+  var tap = document.createElement('style');
+  tap.id = 'vh-tap';
+  tap.textContent = '*{touch-action:manipulation}';
+  (document.head || root).appendChild(tap);
+  /* iPhone/iPad: beim Antippen kleiner Eingabefelder nicht automatisch hineinzoomen.
+     iOS ignoriert maximum-scale für das Zoomen mit zwei Fingern – das bleibt also möglich.
+     Android bekommt den Zusatz nicht, dort würde er auch das Fingerzoomen sperren. */
+  var ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function noFocusZoom() {
+    var m = document.querySelector('meta[name="viewport"]');
+    if (!ios || !m || /maximum-scale/.test(m.content)) return;
+    m.content += ', maximum-scale=1';
+  }
+  noFocusZoom();
+  document.addEventListener('DOMContentLoaded', noFocusZoom);
   // Am Handy: Fußleiste ausblenden, solange getippt wird (sonst sitzt sie über der Tastatur)
   document.addEventListener('focusin', function (e) {
     var t = e.target;
