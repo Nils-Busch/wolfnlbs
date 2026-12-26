@@ -418,3 +418,54 @@ body.rt, .vh-area-raetsel {
 .wl-best span { font: 700 .95rem var(--display); letter-spacing: .08em; color: var(--text); background: var(--panel); border-radius: 6px; padding: .15rem .45rem; box-shadow: inset 0 0 0 1px var(--line); }
 @media (max-width: 420px) { .wl-zeile { grid-template-columns: 2.6rem auto .4rem; } .wl-nr { padding-right: .4rem; } }
 @media (prefers-reduced-motion: reduce) { .wl-sprosse.jetzt .wl-t, .wl-sprosse.neu .wl-t { transition: none; animation: none; } }
+
+/* ---------------- Kronen ----------------
+   Farbige Bereiche mit dicken Grenzen (die Grenze trägt die Information,
+   die Farbe hilft nur beim Erkennen). */
+.kr-main { min-width: 0; }
+.kr-wrap { max-width: 520px; }
+.kr-board {
+  --n: 8;
+  display: grid; grid-template-columns: repeat(var(--n), 1fr); aspect-ratio: 1;
+  background: #16201b; border: 3px solid #16201b; border-radius: 10px; overflow: hidden;
+  box-shadow: 0 12px 26px -14px rgba(0, 0, 0, .6);
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.kr-zelle {
+  position: relative; min-width: 0; padding: 0; border: 0; border-radius: 0;
+  border-right: 1px solid rgba(22, 32, 27, .22); border-bottom: 1px solid rgba(22, 32, 27, .22);
+  background: var(--f); color: #16201b; cursor: pointer;
+  display: grid; place-items: center;
+  -webkit-tap-highlight-color: transparent;
+}
+.kr-zelle.gr { border-right: 3px solid #16201b; }
+.kr-zelle.gu { border-bottom: 3px solid #16201b; }
+@media (hover: hover) { .kr-zelle:hover:not(:disabled) { filter: brightness(1.05); } }
+.kr-zelle:disabled { cursor: default; }
+.kr-zelle:focus-visible { outline: 3px solid #16201b; outline-offset: -4px; z-index: 1; }
+.kr-krone { width: 64%; height: 64%; display: block; color: #16201b; }
+.kr-krone svg { width: 100%; height: 100%; display: block; }
+.kr-x { font: 700 clamp(.85rem, 3.6vw, 1.15rem)/1 var(--display); color: rgba(22, 32, 27, .55); }
+.kr-x.auto { color: rgba(22, 32, 27, .28); font-weight: 600; }
+.kr-zelle.fehler { background: repeating-linear-gradient(135deg, var(--f) 0 6px, color-mix(in srgb, #c8202a 30%, var(--f)) 6px 12px); }
+.kr-zelle.fehler .kr-krone { color: #b3121c; }
+.kr-zelle.neu .kr-krone { animation: kr-setzen .3s var(--ease-hop, ease-out); }
+@keyframes kr-setzen { from { transform: scale(.3) rotate(-12deg); opacity: 0; } }
+.kr-board.geloest .kr-zelle { animation: kr-welle .55s var(--ease-out, ease-out) both; }
+.kr-board.geloest.still .kr-zelle { animation: none; }
+.kr-board.geloest .kr-krone { color: #16201b; }
+@keyframes kr-welle { 40% { filter: brightness(1.18); transform: scale(1.06); } }
+.kr-mische { grid-column: 1 / -1; align-self: center; text-align: center; color: #f3f1e8; margin: 0; }
+.kr-tools { max-width: 520px; display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin: 12px 0 .6rem; }
+.kr-tools button.on { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.kr-count { margin-right: auto; color: var(--muted); }
+.kr-count b { color: var(--text); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .kr-zelle.neu .kr-krone, .kr-board.geloest .kr-zelle { animation: none; } }
+/* Handy: Größenwahl als eigene Zeile, Werkzeuge kompakter */
+@media (max-width: 560px) {
+  .kr .st-modes #krSizes { order: 3; flex: 1 1 100%; min-width: 0; display: grid; grid-template-columns: repeat(4, 1fr); }
+  .kr .st-modes #krSizes[hidden] { display: none; }
+  .kr-tools { gap: .4rem; }
+  .kr-tools button { padding: .5rem .75rem; }
+}
+@media (max-width: 380px) { .kr-count .kr-cl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } .kr-tools button { padding: .5rem .65rem; } }

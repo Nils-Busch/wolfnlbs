@@ -14,17 +14,20 @@ import { tagesRaetsel as leiterRaetsel, pruefe as leiterPruefe, umwegeAus } from
 
 // 'desc' = mehr ist besser, 'asc' = weniger ist besser (z.B. Züge bei Memory).
 // superhirn = Versuche × 10000 + Sekunden, steckhalma = Reststifte × 10000 + Sekunden,
-// patience und sudoku1/2/3 (freies Sudoku, je Stufe) = Sekunden
+// patience, sudoku1/2/3 (freies Sudoku, je Stufe), kronen6–9 (freie Kronen, je Größe)
+// und puzzle12/24/54 (Puzzle, je Teilezahl) = Sekunden
 const SCORE_ORDER = {
   snake: "desc", "2048": "desc", memory: "asc", blockfall: "desc", kloetzchen: "desc", mines9: "asc", mines16: "asc",
   superhirn: "asc", steckhalma: "asc", patience: "asc", sudoku1: "asc", sudoku2: "asc", sudoku3: "asc",
+  kronen6: "asc", kronen7: "asc", kronen8: "asc", kronen9: "asc", puzzle12: "asc", puzzle24: "asc", puzzle54: "asc",
 };
 // Tagesrätsel: eine Bestenliste pro Tag, z. B. "staedte20261026" (Punkte) oder "nono20261026" (Sekunden).
 // conn = Connections: Fehler × 10000 + Sekunden (weniger ist besser)
-// jig = Tagespuzzle, sudoku = Tagessudoku: Sekunden (weniger ist besser)
+// sudoku = Tagessudoku, kronen = Kronen 8 × 8: Sekunden (weniger ist besser)
+// jig (Tagespuzzle) gibt es seit Dezember 2026 nicht mehr – alte Ergebnisse bleiben in der ewigen Liste
 // leiter = Wortleiter: Umwege × 10000 + Sekunden; der Weg wird mitgeschickt und geprüft
-const DAILY_ORDER = { staedte: "desc", nono: "asc", conn: "asc", jig: "asc", sudoku: "asc", leiter: "asc" };
-const DAILY_MAX = { staedte: 5000, nono: 24 * 3600, conn: 3 * 10000 + 24 * 3600, jig: 24 * 3600, sudoku: 24 * 3600, leiter: 99 * 10000 + 9999 };
+const DAILY_ORDER = { staedte: "desc", nono: "asc", conn: "asc", sudoku: "asc", leiter: "asc", kronen: "asc" };
+const DAILY_MAX = { staedte: 5000, nono: 24 * 3600, conn: 3 * 10000 + 24 * 3600, sudoku: 24 * 3600, leiter: 99 * 10000 + 9999, kronen: 24 * 3600 };
 
 function scoreOrder(game) {
   if (Object.hasOwn(SCORE_ORDER, game)) return SCORE_ORDER[game];
@@ -262,7 +265,7 @@ export async function handleSpiele(request, env, path) {
         if (umwegeAus(score) < p.schritte - r.optimum) return json({ error: "Die Wertung passt nicht zum Weg." }, 400);
       }
       const list = await lb.add(game, name, score, order);
-      const dm = game.match(/^(staedte|nono|conn|jig|sudoku|leiter)(\d{4})(\d{2})(\d{2})$/);
+      const dm = game.match(/^(staedte|nono|conn|sudoku|leiter|kronen)(\d{4})(\d{2})(\d{2})$/);
       if (dm) await recordResult(env, { game: dm[1], name, userId: who.userId, date: `${dm[2]}-${dm[3]}-${dm[4]}`, raw: score });
       return json(list);
     }

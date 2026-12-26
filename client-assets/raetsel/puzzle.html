@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="/shared/theme.js"></script>
-<title>Puzzle · Tagesrätsel</title>
+<title>Puzzle · Spielegalerie</title>
 <link rel="icon" href="/shared/icons/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/spiele/css/style.css">
 <link rel="stylesheet" href="/raetsel/raetsel.css">
@@ -14,14 +14,10 @@
 <script src="/shared/pwa.js" defer></script>
 </head>
 <body class="rt">
-<header class="top"><a href="/raetsel/" class="back">Tagesrätsel</a><h1><svg class="top-icon" viewBox="0 0 48 48" aria-hidden="true"><g class="a-hoch"><path d="M6 8h14c0-6 10-6 10 0h12v12c-6 0-6 10 0 10v12H30c0-6-10-6-10 0H6V30c6 0 6-10 0-10z" fill="#5b8de0"/></g><path d="M6 8h14c0-6 10-6 10 0h12" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.5"/></svg>Puzzle <span class="rt-num" id="jgNum"></span></h1></header>
+<header class="top"><a href="/spiele/" class="back">Spielegalerie</a><h1><svg class="top-icon" viewBox="0 0 48 48" aria-hidden="true"><g class="a-hoch"><path d="M6 8h14c0-6 10-6 10 0h12v12c-6 0-6 10 0 10v12H30c0-6-10-6-10 0H6V30c6 0 6-10 0-10z" fill="#5b8de0"/></g><path d="M6 8h14c0-6 10-6 10 0h12" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.5"/></svg>Puzzle <span class="rt-num" id="jgNum"></span></h1></header>
 <main class="jg">
   <div class="st-modes">
-    <div class="levels" id="jgModes" role="tablist">
-      <button data-mode="daily" role="tab">Tagespuzzle</button>
-      <button data-mode="free" role="tab">Freies Puzzle</button>
-    </div>
-    <div class="vs-levels" id="jgSizes" hidden role="group" aria-label="Anzahl Teile">
+    <div class="vs-levels" id="jgSizes" role="group" aria-label="Anzahl Teile">
       <button type="button" data-size="12">12 Teile</button>
       <button type="button" data-size="24">24 Teile</button>
       <button type="button" data-size="54">54 Teile</button>
@@ -41,7 +37,7 @@
   </div>
   <p class="jg-title" id="jgTitle" aria-live="polite"></p>
   <p class="nn-done" id="jgDone" hidden></p>
-  <p class="hint">Teile mit Maus oder Finger auf den Rahmen ziehen. Liegt ein Teil nah genug an seinem Platz, rastet es ein. Die Uhr startet mit dem ersten Teil. Jeden Tag gibt es ein neues, für alle gleiches Bild.</p>
+  <p class="hint">Teile mit Maus oder Finger auf den Rahmen ziehen. Liegt ein Teil nah genug an seinem Platz, rastet es ein. Die Uhr startet mit dem ersten Teil. „Nächstes Bild“ mischt ein neues Motiv.</p>
   <aside class="st-side jg-side" id="side"></aside>
 </main>
 <script src="/shared/motion.js"></script>

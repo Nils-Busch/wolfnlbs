@@ -9,7 +9,7 @@
 <link rel="preload" href="/shared/fonts/barlow-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/shared/fonts/barlow-500.woff2" as="font" type="font/woff2" crossorigin>
 <title>Tagesrätsel – Vereinsheim</title>
-<meta name="description" content="Jeden Tag neu: Wordle, Städteraten, Connections, Nonogramm, Puzzle, Sudoku und Wortleiter mit Tagesbestenliste.">
+<meta name="description" content="Jeden Tag neu: Wordle, Städteraten, Connections, Nonogramm, Sudoku, Wortleiter und Kronen mit Tagesbestenliste.">
 <link rel="icon" href="/shared/icons/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/shared/vereinsheim.css">
 <link rel="stylesheet" href="/raetsel/uebersicht.css">
@@ -77,11 +77,11 @@
       <p>Die Zahlen am Rand verraten, welche Felder gefüllt sind. Logik statt Raten.</p>
       <span class="rt-state">Heute lösen</span>
     </a>
-    <a class="rt-card" id="rtJig" href="/raetsel/puzzle.html">
-      <span class="rt-art" aria-hidden="true"><svg class="jig-art" viewBox="0 0 120 80"><path class="a" d="M4 4h36v10c-6 0-6 10 0 10v12H28c0 6-10 6-10 0H4z"/><path class="b" d="M40 4h36v14c6 0 6 10 0 10v8H64c0-6-10-6-10 0H40V24c-6 0-6-10 0-10z"/><path class="c" d="M76 4h40v32H82c0 6-10 6-10 0h4V28c6 0 6-10 0-10z"/><path class="d" d="M4 36h14c0 6 10 6 10 0h12v12c6 0 6 10 0 10v18H4z"/><path class="e" d="M40 36h14c0-6 10-6 10 0h12v14c-6 0-6 10 0 10v16H40V58c6 0 6-10 0-10z"/><path class="f" d="M76 36h-4c0 6 10 6 10 0h34v40H76V60c-6 0-6-10 0-10z"/></svg></span>
-      <h2>Puzzle</h2>
-      <p>Jeden Tag ein neues, selbst gemaltes Bild in 24 Teilen. Wer setzt es am schnellsten zusammen?</p>
-      <span class="rt-state">Heute puzzeln</span>
+    <a class="rt-card" id="rtKronen" href="/raetsel/kronen.html">
+      <span class="rt-art" aria-hidden="true"><span class="kr-art"><i style="--f:#f6d27a"></i><i style="--f:#f6d27a"></i><i class="k" style="--f:#9fcdea"></i><i style="--f:#9fcdea"></i><i class="k" style="--f:#f6d27a"></i><i style="--f:#aedb96"></i><i style="--f:#aedb96"></i><i style="--f:#9fcdea"></i><i style="--f:#f4a99a"></i><i style="--f:#aedb96"></i><i style="--f:#f4a99a"></i><i class="k neu" style="--f:#aedb96"></i><i style="--f:#f4a99a"></i><i class="k" style="--f:#f4a99a"></i><i style="--f:#f4a99a"></i><i style="--f:#aedb96"></i></span></span>
+      <h2>Kronen</h2>
+      <p>Eine Krone in jede Zeile, Spalte und Farbe – und keine darf eine andere berühren, auch nicht schräg. Täglich 8 × 8.</p>
+      <span class="rt-state">Heute lösen</span>
     </a>
     <a class="rt-card" id="rtSudoku" href="/raetsel/sudoku.html">
       <span class="rt-art" aria-hidden="true"><span class="sd-art"><i>5</i><i></i><i>3</i><i></i><i>7</i><i></i><i>1</i><i class="neu">8</i><i>9</i></span></span>
@@ -125,8 +125,8 @@
     if (c && c.date === today && c.over) mark('rtConn', true, c.won ? `Gelöst mit ${c.mistakes} Fehler${c.mistakes === 1 ? '' : 'n'}` : 'Heute gespielt');
     const n = Daily.store.get('nono-day');
     if (n && n.date === today && n.done) mark('rtNono', true, `Gelöst in ${Math.floor(n.elapsed / 60)}:${String(n.elapsed % 60).padStart(2, '0')}`);
-    const j = Daily.store.get('jig-day');
-    if (j && j.date === today && j.done) mark('rtJig', true, `Fertig in ${Math.floor(j.elapsed / 60)}:${String(j.elapsed % 60).padStart(2, '0')}`);
+    const kr = Daily.store.get('kronen-day');
+    if (kr && kr.date === today && kr.done) mark('rtKronen', true, `Gelöst in ${Math.floor(kr.elapsed / 60)}:${String(kr.elapsed % 60).padStart(2, '0')}`);
     const su = Daily.store.get('sudoku-day');
     if (su && su.date === today && su.done) mark('rtSudoku', true, `Gelöst in ${Math.floor(su.elapsed / 60)}:${String(su.elapsed % 60).padStart(2, '0')}`);
     const wl = Daily.store.get('leiter-day');

@@ -1,5 +1,5 @@
 /**
- * Bilder für das Tagespuzzle – jeden Tag ein neues, selbst gemaltes Motiv.
+ * Bilder für das Puzzle (Spielegalerie) – selbst gemalte Motive.
  * Alles wird mit Zufall aus dem Datum auf ein Canvas gezeichnet: keine
  * Bilddateien, keine fremden Rechte, für alle dasselbe Bild.
  *   PuzzleArt.paint(ctx, W, H, rand) → Titel des Bildes

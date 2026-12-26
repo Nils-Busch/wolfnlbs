@@ -1,8 +1,9 @@
 /**
- * Tagespuzzle: jeden Tag ein neues, selbst gemaltes Bild in 24 Teilen.
+ * Puzzle (Spielegalerie): ein selbst gemaltes Bild in 12, 24 oder 54 Teilen.
  * Teile auf den Rahmen ziehen – liegt eins nah genug an seinem Platz, rastet es ein.
- *   Tagespuzzle – 6 × 4 Teile, für alle gleich, Bestenliste nach Zeit
- *   Freies Puzzle – 12, 24 oder 54 Teile, jedes Mal ein neues Bild
+ * Jedes Mal ein neues Bild, Bestenliste je Teilezahl (puzzle12, puzzle24, puzzle54).
+ * Bis Dezember 2026 war es ein Tagesrätsel („jig“); alte Tageswertungen bleiben in
+ * der ewigen Bestenliste, neue kommen nicht mehr dazu.
  */
 (() => {
   'use strict';
@@ -19,7 +20,7 @@
   const fmtTime = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
   const table = $('jgTable'), frame = $('jgFrame'), ghost = $('jgGhost');
-  let mode = 'daily';
+  let mode = 'free';
   let freeSize = +store.get('jig-size') || 24;
   let P = null; // Puzzle-Zustand
   let L = null; // Layout: { scale, fx, fy, fw, fh, tw, th }
@@ -365,18 +366,12 @@
   /* ---------- Seitenleiste ---------- */
   function renderSide() {
     const side = $('side');
-    if (mode !== 'daily') {
-      side.innerHTML = `<div class="panel"><h2>Freies Puzzle</h2><p class="muted">Jedes Mal ein neues Bild, ohne Bestenliste. 12 Teile für zwischendurch, 54 für lange Abende.</p></div>`;
-      return;
-    }
-    const st = store.get('jig-stats') || { played: 0, best: null, streak: 0 };
+    const key = mode === 'daily' ? lbKey : 'puzzle' + freeSize;
     side.innerHTML = `
-      <div class="panel"><h2>Tagesbestenliste</h2><p class="muted st-date">${esc(Daily.longDate(today))}</p>
-        <div id="jgForm"></div><div id="jgLb"><p class="muted">Lade …</p></div><a class="side-lb-link" href="/raetsel/bestenliste.html">Ewige Bestenliste</a></div>
-      <div class="panel st-stats"><h2>Deine Statistik</h2>
-        <div class="nums"><div><b>${st.played}</b><span>gelöst</span></div><div><b>${st.best === null ? '–' : fmtTime(st.best)}</b><span>Bestzeit</span></div><div><b>${st.streak}</b><span>Serie</span></div></div>
-        <p class="hint">Nur Tagespuzzle, gespeichert auf diesem Gerät.</p></div>`;
-    Daily.board($('jgLb'), lbKey, fmtTime, P.submitted || null);
+      <div class="panel"><h2>Bestenliste ${freeSize} Teile</h2><p class="muted st-date">Schnellste Zeiten</p>
+        <div id="jgForm"></div><div id="jgLb"><p class="muted">Lade …</p></div></div>
+      <div class="panel"><p class="muted" style="margin:0">Jedes Mal ein neues Bild. 12 Teile für zwischendurch, 54 für lange Abende.</p></div>`;
+    Daily.board($('jgLb'), key, fmtTime, P.submitted || null);
     if (P.done && !P.submitted) {
       const t = elapsed();
       $('jgForm').innerHTML = `<form class="hs-form"><p>Deine Zeit: <b>${fmtTime(t)}</b></p><div class="row"><input name="n" maxlength="16" required placeholder="Dein Name" value="${esc(store.name())}"><button>Eintragen</button></div><p class="error"></p></form>`;
@@ -388,7 +383,7 @@
         store.setName(name);
         form.querySelector('button').disabled = true;
         try {
-          const entries = await Daily.submit(lbKey, name, t);
+          const entries = await Daily.submit(key, name, t);
           P.submitted = { name, score: t };
           save();
           $('jgForm').innerHTML = '';
@@ -464,5 +459,5 @@
   });
   document.addEventListener('visibilitychange', () => { if (P && document.visibilityState === 'hidden') save(); });
 
-  setMode('daily');
+  setMode('free');
 })();

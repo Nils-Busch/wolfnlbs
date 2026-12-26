@@ -90,3 +90,11 @@
 @keyframes wl-art-rein { from { transform: translateY(-8px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .rt-card .wl-art .neu { animation: none !important; } }
 .rt-card.rt-quer p { max-width: 62ch; }
+/* Kronen: 4 × 4 Farbfelder, beim Darüberfahren erscheint die letzte Krone */
+.rt-art .kr-art { display: grid; grid-template-columns: repeat(4, 18px); grid-auto-rows: 18px; border: 2px solid #16201b; border-radius: 4px; overflow: hidden; }
+.rt-art .kr-art i { background: var(--f); position: relative; box-shadow: inset 0 0 0 .5px rgba(22, 32, 27, .25); }
+.rt-art .kr-art i.k::after { content: ""; position: absolute; inset: 3px; background: #16201b; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3.5 8.5l4.2 3.6L12 5l4.3 7.1 4.2-3.6-1.7 9.5H5.2z'/%3E%3Crect x='5.2' y='18.6' width='13.6' height='2.2' rx='1.1'/%3E%3C/svg%3E") center/contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3.5 8.5l4.2 3.6L12 5l4.3 7.1 4.2-3.6-1.7 9.5H5.2z'/%3E%3Crect x='5.2' y='18.6' width='13.6' height='2.2' rx='1.1'/%3E%3C/svg%3E") center/contain no-repeat; }
+.rt-art .kr-art i.neu::after { opacity: 0; transform: scale(.3); }
+.rt-card:hover .rt-art .kr-art i.neu::after { animation: rt-krone .4s var(--vh-ease-hop) forwards; }
+@keyframes rt-krone { to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .rt-art .kr-art i.neu::after { opacity: 1; transform: none; } .rt-card:hover .rt-art .kr-art i.neu::after { animation: none; } }

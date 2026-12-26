@@ -45,13 +45,13 @@
 
   // Wie viele der sieben Tagesrätsel heute schon fertig sind (gleiche Regeln wie auf /raetsel/)
   const g = (k) => Daily.store.get(k);
-  const w = g('wordle-stats'), s = g('staedte-day'), c = g('conn-day'), n = g('nono-day'), j = g('jig-day'), su = g('sudoku-day'), wl = g('leiter-day');
+  const w = g('wordle-stats'), s = g('staedte-day'), c = g('conn-day'), n = g('nono-day'), kr = g('kronen-day'), su = g('sudoku-day'), wl = g('leiter-day');
   const solved = [
     w && w.lastCounted === d,
     s && s.date === d && s.guesses && s.guesses.length >= 5,
     c && c.date === d && c.over,
     n && n.date === d && n.done,
-    j && j.date === d && j.done,
+    kr && kr.date === d && kr.done,
     su && su.date === d && su.done,
     wl && wl.date === d && wl.done,
   ].filter(Boolean).length;

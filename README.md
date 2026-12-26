@@ -7,7 +7,7 @@ Eine private Seite für Freunde und Familie mit Party- und Spiele-Apps:
   ankreuzt, sieht Vorlesetexte für jede Phase, alle Rollen (verdeckbar) und was nachts passiert.
 - **Party-Quiz** – Fragen auf dem Fernseher, Antworten am Handy; Quizze pflegt man mit Konto
 - **Spielegalerie** – kleine Spiele für zwischendurch: Solo-Highscores (neu: **Superhirn**, **Steckhalma** und **Patience**), **Mäxchen** am Tisch, Duelle zu zweit (auch **gegen den Computer**, inkl. **Gomoku**), Gruppenspiele mit Handys – neu die Teamspiele **Agentenrunde** und **Erklärbär**
-- **Tagesrätsel** – jeden Tag neu: **Wordle**, **Städteraten**, **Connections**, **Nonogramm**, **Puzzle**, **Sudoku** und **Wortleiter**, dazu eine **ewige Bestenliste**
+- **Tagesrätsel** – jeden Tag neu: **Wordle**, **Städteraten**, **Connections**, **Nonogramm**, **Sudoku**, **Wortleiter** und **Kronen**, dazu eine **ewige Bestenliste**
 - **Turniere** – **Tischtennis oder Fußball**: Gruppen-/KO-Modus, **Gastlink mit QR-Code** für Zuschauer, **Liveansicht für den Bildschirm**
 - **Konten** – ein gemeinsames Login für alles; neue Konten muss der Admin freischalten
 - **Aussehen** – fünf Farbthemen (auch dunkel), Schrift, Schriftgröße und Animationen, gespeichert am Konto
@@ -25,7 +25,7 @@ client-assets/          Alles, was der Browser direkt lädt (HTML/CSS/JS)
   konto/                   Anmelden, Registrieren, Freischalten & Rechte
   quiz/                    Quiz-Übersicht + Editor, Bildschirm (screen), Handy (play)
   spiele/                  Spielegalerie (inkl. games/wordle.html), js/ai.js = Computergegner
-  raetsel/                 Tagesrätsel: Übersicht, Städteraten, Connections, Nonogramm, Puzzle, Sudoku, Wortleiter, ewige Bestenliste
+  raetsel/                 Tagesrätsel: Übersicht, Städteraten, Connections, Nonogramm, Sudoku, Wortleiter, Kronen, ewige Bestenliste; Puzzle (Spielegalerie)
   spiele/gruppe/           Gruppenspiele mit Handys (Wer würde eher, Stadt-Land-Fluss, Kniffel, Mäxchen online, Montagsmaler, Agentenrunde, Erklärbär)
   tischtennis/             Turniere (Tischtennis + Fußball): Besucheransicht, Turnierleitung, Liveansicht
   woelfe/                  Gebaute Werwolf-Oberfläche (entsteht automatisch beim Deploy)
@@ -233,7 +233,7 @@ Wer sein Handy neu lädt, landet wieder auf seinem Platz.
 
 ## Tagesrätsel
 
-Unter `/raetsel/`: Wordle, Städteraten, Connections, Nonogramm, Puzzle, Sudoku und Wortleiter, für alle am selben Tag
+Unter `/raetsel/`: Wordle, Städteraten, Connections, Nonogramm, Sudoku, Wortleiter und Kronen, für alle am selben Tag
 gleich (deutsche Zeit, neue Rätsel um Mitternacht).
 
 - **Städteraten**: fünf Städte auf der Deutschlandkarte antippen, bis zu 1000 Punkte je
@@ -246,16 +246,27 @@ gleich (deutsche Zeit, neue Rätsel um Mitternacht).
 - **Connections**: 16 Begriffe, vier Gruppen (gelb leicht bis lila knifflig), vier Fehler erlaubt.
   Jeden Tag wird pro Stufe eine Gruppe aus `client-assets/raetsel/js/connections-data.js`
   gezogen (96 Gruppen) – neue Gruppen dort einfach anhängen.
-- **Puzzle** (`/raetsel/puzzle.html`): jeden Tag ein neues Bild in 24 Teilen (6 × 4), Bestenliste
-  nach Zeit. Die Bilder malt `client-assets/raetsel/js/puzzle-art.js` selbst aus dem Datum
+- **Puzzle** (`/raetsel/puzzle.html`, seit Update 32 in der Spielegalerie unter „Allein“, kein
+  Tagesrätsel mehr): ein Bild in 12, 24 oder 54 Teilen, jedes Mal ein neues Motiv, Bestenliste je
+  Teilezahl (`puzzle12`, `puzzle24`, `puzzle54`). Alte Tagespuzzle-Ergebnisse („jig“) bleiben in der
+  ewigen Bestenliste. Die Bilder malt `client-assets/raetsel/js/puzzle-art.js` selbst aus einem Zufallswert
   (Bergsee, Ballonfahrt, Stadt am Fluss, Korallenriff, Leuchtturm, Sommerwiese in wechselnden
   Tageszeiten) – keine Bilddateien, keine fremden Rechte. Teile rasten am richtigen Platz ein;
   „Vorlage“ zeigt das Bild blass im Rahmen, „Ränder zuerst“ legt die Randteile nach vorne.
-  Im freien Spiel 12, 24 oder 54 Teile mit immer neuem Bild.
 - **Sudoku** (`/raetsel/sudoku.html`): täglich ein Sudoku der Stufe „Mittel“, für alle gleich
   (erzeugt aus dem Datum, genau eine Lösung, `raetsel/js/sudoku-core.js`), Bestenliste nach Zeit.
   Notizen, Rückgängig, Konflikte werden rot. Im freien Spiel Leicht, Mittel oder Schwer mit
   eigener Bestenliste je Stufe (`sudoku1` … `sudoku3`); in der Spielegalerie unter „Allein“.
+- **Kronen** (`/raetsel/kronen.html`): n × n Felder in n Farbbereichen, je Zeile, Spalte und Bereich
+  genau eine Krone, keine zwei Kronen berühren sich (auch nicht schräg). Täglich 8 × 8, für alle
+  gleich, Bestenliste nach Zeit. Im freien Spiel 6 × 6 bis 9 × 9 mit Bestenliste je Größe
+  (`kronen6` … `kronen9`); in der Spielegalerie unter „Allein“. Antippen: leer → ✕ → Krone,
+  Wischen setzt ✕, „Auto-✕“ kreuzt gesperrte Felder blass mit.
+  - `raetsel/js/kronen-core.js` würfelt eine gültige Kronen-Verteilung, lässt die Farbbereiche
+    von jeder Krone aus wachsen und schneidet zweite Lösungen weg (ein Feld der fremden Lösung
+    wechselt in den Nachbarbereich). Genommen werden nur Rätsel, die ein Löser mit menschlichen
+    Schlüssen ohne Raten schafft; ab 8 × 8 kein Bereich mit nur einem Feld. 8 × 8 dauert im
+    Schnitt etwa 13 ms. 10 × 10 fehlt absichtlich (am Handy zu klein, zu langsam zu erzeugen).
 - **Wortleiter** (`/raetsel/wortleiter.html`): vom Start- zum Zielwort mit 4 Buchstaben, pro
   Schritt ändert sich genau ein Buchstabe, jedes Zwischenwort muss in der Wortliste stehen.
   Wertung: erst Umwege (Schritte über dem Bestweg plus benutzte Tipps), dann Zeit. Der Server
@@ -270,7 +281,7 @@ gleich (deutsche Zeit, neue Rätsel um Mitternacht).
 - Die Tagesbestenlisten werden 14 Tage aufgehoben, pro Name zählt der beste Eintrag.
 - **Ewige Bestenliste** (`/raetsel/bestenliste.html`): Punkte, Serien, Tagessiege und Rekorde
   über alle Tage (D1-Tabelle `daily_results`). Wordle bis 600, Städteraten bis 500,
-  Nonogramm bis 600, Connections bis 600, Puzzle bis 600, Sudoku bis 600, Wortleiter bis 600 Punkte – Details stehen auf der Seite.
+  Nonogramm bis 600, Connections bis 600, Sudoku bis 600, Wortleiter bis 600, Kronen bis 600 Punkte (alte Puzzle-Punkte zählen weiter) – Details stehen auf der Seite.
 - **Mit Konto**: Wer angemeldet ist, trägt sich in allen Bestenlisten automatisch unter dem
   Kontonamen ein. Namen, die zu einem Konto gehören, können ohne Anmeldung nicht mehr benutzt
   werden. Angemeldete sehen auf der ewigen Bestenliste ihre eigene Statistik.
