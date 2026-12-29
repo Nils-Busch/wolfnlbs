@@ -135,21 +135,56 @@ function renderStandings(data) {
     `<p class="hint">Sieg 2 Punkte, Niederlage 1 Punkt. Bei Gleichstand zählen Satz-, dann Balldifferenz, dann der direkte Vergleich.${data.tournament.format === 'group' ? ' Markierte Plätze erreichen die K.-o.-Runde.' : ''}</p>`;
 }
 
-/** Ein Satz Runden-Spalten (ein Baum). renderMatch(m) liefert optional zusätzliches HTML (z.B. Eingabe im Admin). */
-function renderBracketSection(ms, names, P, extra, sideTag) {
+/* Gewählte Runde je Baum in der Handy-Ansicht – bleibt beim Aktualisieren erhalten. */
+const BK = { sel: {} };
+
+/** Ein Spiel im Baum. keyPrefix trennt Baum- und Handy-Ansicht für die sanfte Aktualisierung. */
+function bracketCard(m, P, extra, sideTag, keyPrefix = 'b') {
+  const side = (pid, idx) => `
+    <div class="side ${m.winner_id && m.winner_id === pid ? 'win' : ''} ${m.winner_id && pid && m.winner_id !== pid ? 'lose' : ''}" ${pid ? `data-pid="${pid}"` : ''}>
+      <span class="pname">${m.status === 'bye' && !pid ? '<span class="muted">Freilos</span>' : playerLabel(P[pid])}${sideTag ? sideTag(idx) : ''}</span>
+      <span class="sets">${m.live && m.status === 'pending' ? liveSide(m, idx) : m.status !== 'done' ? '' : m.fb ? (m.sets[0] || [])[idx - 1] ?? '' : m.sets.filter(([a, b]) => (idx === 1 ? a > b : b > a)).length}</span>
+    </div>`;
+  const tree = keyPrefix === 'b';
+  return `<div class="bmatch ${m.status} ${m.live && m.status === 'pending' ? 'is-live' : ''}" data-key="${keyPrefix}${m.id}" ${tree ? `data-mid="${m.id}"` : ''} ${tree && m.next_match_id ? `data-next="${m.next_match_id}"` : ''} ${m.winner_id && m.status === 'done' ? `data-w="${m.winner_id}"` : ''}>${side(m.player1_id, 1)}${side(m.player2_id, 2)}${extra(m)}</div>`;
+}
+
+/** Ein Satz Runden-Spalten (ein Baum). extra(m) liefert optional zusätzliches HTML (z.B. Eingabe im Admin).
+    Mit key zusätzlich die Handy-Ansicht: eine Runde auf einmal, Runden-Reiter und Wischen. */
+function renderBracketSection(ms, names, P, extra, sideTag, key) {
   const rounds = [...new Set(ms.map(m => m.round))].sort((a, b) => a - b);
-  return `<div class="bracket scroll">${rounds.map(r => `
+  const label = r => (names || {})[r] || `Runde ${r}`;
+  const inRound = r => ms.filter(m => m.round === r).sort((a, b) => a.position - b.position);
+  const tree = `<div class="bracket scroll">${rounds.map(r => `
     <div class="round">
-      <h3>${esc((names || {})[r] || `Runde ${r}`)}</h3>
-      <div class="round-matches">${ms.filter(m => m.round === r).sort((a, b) => a.position - b.position).map(m => {
-        const side = (pid, idx) => `
-          <div class="side ${m.winner_id && m.winner_id === pid ? 'win' : ''} ${m.winner_id && pid && m.winner_id !== pid ? 'lose' : ''}" ${pid ? `data-pid="${pid}"` : ''}>
-            <span class="pname">${m.status === 'bye' && !pid ? '<span class="muted">Freilos</span>' : playerLabel(P[pid])}${sideTag ? sideTag(idx) : ''}</span>
-            <span class="sets">${m.live && m.status === 'pending' ? liveSide(m, idx) : m.status !== 'done' ? '' : m.fb ? (m.sets[0] || [])[idx - 1] ?? '' : m.sets.filter(([a, b]) => (idx === 1 ? a > b : b > a)).length}</span>
-          </div>`;
-        return `<div class="bmatch ${m.status} ${m.live && m.status === 'pending' ? 'is-live' : ''}" data-key="b${m.id}" data-mid="${m.id}" ${m.next_match_id ? `data-next="${m.next_match_id}"` : ''} ${m.winner_id && m.status === 'done' ? `data-w="${m.winner_id}"` : ''}>${side(m.player1_id, 1)}${side(m.player2_id, 2)}${extra(m)}</div>`;
-      }).join('')}</div>
+      <h3>${esc(label(r))}</h3>
+      <div class="round-matches">${inRound(r).map(m => bracketCard(m, P, extra, sideTag)).join('')}</div>
     </div>`).join('')}</div>`;
+  if (!key) return tree;
+
+  // Handy: Vorauswahl ist die früheste Runde mit offenem Spiel, sonst die letzte.
+  const open = ms.filter(m => m.status === 'pending');
+  const auto = open.length ? Math.min(...open.map(m => m.round)) : rounds[rounds.length - 1];
+  const sel = rounds.includes(BK.sel[key]) ? BK.sel[key] : auto;
+  const chips = rounds.map(r => {
+    const real = inRound(r).filter(m => m.status !== 'bye');
+    const done = real.filter(m => m.status === 'done').length;
+    const live = real.some(m => m.live && m.status === 'pending');
+    return `<button type="button" role="tab" class="bk-chip ${live ? 'live' : ''} ${r === auto && done < real.length ? 'now' : ''}" data-bk="${key}" data-bk-round="${r}" aria-selected="${r === sel}">${esc(label(r))}<small>${done}/${real.length}</small></button>`;
+  }).join('');
+  const panels = rounds.map(r => {
+    const all = inRound(r);
+    const real = all.filter(m => m.status !== 'bye');
+    const byes = all.filter(m => m.status === 'bye');
+    return `<div class="bk-panel" data-bk-panel="${r}" ${r === sel ? '' : 'hidden'}>
+      ${real.map(m => bracketCard(m, P, extra, sideTag, 'm')).join('')}
+      ${byes.length ? `<p class="bk-byes"><b>Freilos:</b> ${byes.map(m => `<span data-pid="${m.winner_id}">${esc(P[m.winner_id]?.name || '')}</span>`).join(', ')}</p>` : ''}
+    </div>`;
+  }).join('');
+  return `<div class="bk" data-bk-key="${esc(key)}">${tree}
+    <div class="bk-m"><nav class="bk-chips" role="tablist" aria-label="Runden">${chips}</nav>
+      <div class="bk-body">${panels}</div>
+      ${rounds.length > 1 ? '<p class="bk-hint">Zum Wechseln der Runde seitlich wischen</p>' : ''}</div></div>`;
 }
 
 /** KO-Baum: einfacher K.-o. als ein Baum, Doppel-K.-o. als Gewinnerbaum + Verliererbaum + Finale. */
@@ -157,16 +192,59 @@ function renderBracket(data, extra = () => '') {
   const ko = data.matches.filter(m => m.phase === 'ko');
   if (!ko.length) return '<p class="empty">Der Turnierbaum erscheint, sobald die K.-o.-Runde ausgelost ist.</p>';
   const P = nameMap(data.players);
-  if (!data.tournament.double_elim) return renderBracketSection(ko, data.koRoundNames.wb, P, extra);
+  const k = data.tournament.id;
+  if (!data.tournament.double_elim) return renderBracketSection(ko, data.koRoundNames.wb, P, extra, null, `${k}-wb`);
   const wb = ko.filter(m => (m.bracket || 'wb') === 'wb');
   const lb = ko.filter(m => m.bracket === 'lb');
   const gf = ko.filter(m => m.bracket === 'gf');
   const gfTag = idx => `<span class="origin">${idx === 1 ? 'Gewinnerbaum' : 'Verliererbaum'}</span>`;
   return `
-    <section class="block"><h3 class="bracket-heading">Gewinnerbaum</h3>${renderBracketSection(wb, data.koRoundNames.wb, P, extra)}</section>
-    ${lb.length ? `<section class="block"><h3 class="bracket-heading">Verliererbaum</h3>${renderBracketSection(lb, data.koRoundNames.lb, P, extra)}</section>` : ''}
-    ${gf.length ? `<section class="block"><h3 class="bracket-heading">Finale</h3>${renderBracketSection(gf, data.koRoundNames.gf, P, extra, gfTag)}</section>` : ''}`;
+    <section class="block"><h3 class="bracket-heading">Gewinnerbaum</h3>${renderBracketSection(wb, data.koRoundNames.wb, P, extra, null, `${k}-wb`)}</section>
+    ${lb.length ? `<section class="block"><h3 class="bracket-heading">Verliererbaum</h3>${renderBracketSection(lb, data.koRoundNames.lb, P, extra, null, `${k}-lb`)}</section>` : ''}
+    ${gf.length ? `<section class="block"><h3 class="bracket-heading">Finale</h3>${renderBracketSection(gf, data.koRoundNames.gf, P, extra, gfTag, `${k}-gf`)}</section>` : ''}`;
 }
+
+/* Handy-Ansicht des Baums: Runde wählen per Reiter oder Wischen */
+function bkSelect(root, r, dir = 0) {
+  const key = root.dataset.bkKey;
+  const panel = root.querySelector(`.bk-panel[data-bk-panel="${r}"]`);
+  if (!panel) return;
+  BK.sel[key] = r;
+  root.querySelectorAll('.bk-chip').forEach(c => {
+    const on = Number(c.dataset.bkRound) === r;
+    c.setAttribute('aria-selected', on);
+    if (on) c.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: prefersReduced() ? 'auto' : 'smooth' });
+  });
+  root.querySelectorAll('.bk-panel').forEach(p => { p.hidden = p !== panel; p.classList.remove('in-l', 'in-r'); });
+  if (dir && !prefersReduced()) { void panel.offsetWidth; panel.classList.add(dir > 0 ? 'in-r' : 'in-l'); }
+}
+document.addEventListener('click', e => {
+  const c = e.target.closest('[data-bk-round]');
+  if (!c) return;
+  const root = c.closest('.bk');
+  const now = Number(BK.sel[root.dataset.bkKey] ?? root.querySelector('.bk-chip[aria-selected="true"]')?.dataset.bkRound);
+  const r = Number(c.dataset.bkRound);
+  bkSelect(root, r, Math.sign(r - now));
+});
+(() => {
+  let sx = 0, sy = 0, body = null;
+  document.addEventListener('touchstart', e => {
+    body = e.target.closest('.bk-body');
+    if (!body) return;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+  }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (!body) return;
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    const root = body.closest('.bk');
+    body = null;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const chips = [...root.querySelectorAll('.bk-chip')];
+    const i = chips.findIndex(c => c.getAttribute('aria-selected') === 'true');
+    const j = i + (dx < 0 ? 1 : -1);
+    if (j >= 0 && j < chips.length) bkSelect(root, Number(chips[j].dataset.bkRound), dx < 0 ? 1 : -1);
+  }, { passive: true });
+})();
 
 function matchTitle(m, data) {
   if (m.phase === 'ko') {

@@ -93,6 +93,8 @@ export async function init(env) {
   await addColumnIfMissing(env, "matches", "live", "TEXT");
   // Gastlink: bis wann Zuschauer ohne Zugangscode Spielplan und Liveansicht sehen (ms, 0 = aus)
   await addColumnIfMissing(env, "tournaments", "guest_until", "INTEGER NOT NULL DEFAULT 0");
+  // Auslosung als Show auf der Liveansicht: Zeitpunkt der letzten Auslosung bzw. „nochmal zeigen“ (ms)
+  await addColumnIfMissing(env, "tournaments", "draw_show_at", "INTEGER NOT NULL DEFAULT 0");
   initialized = true;
 }
 

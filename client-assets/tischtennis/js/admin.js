@@ -87,6 +87,8 @@ function tPayload(f) {
 async function tournamentView() {
   S.data = await api(`/api/tournaments/${S.tid}`);
   const d = S.data, t = d.tournament;
+  // Vorschau verwerfen, wenn sich die Teilnehmer seitdem geändert haben
+  if (S.draw && (t.status !== 'draft' || S.draw.order.length !== d.players.length || !d.players.every((p) => S.draw.order.includes(p.id)))) S.draw = null;
   const hasKo = d.matches.some(m => m.phase === 'ko');
   const tabs = [['matches', 'Spiele & Ergebnisse']];
   if (t.format !== 'ko') tabs.push(['table', t.format === 'group' ? 'Gruppen' : 'Tabelle']);
@@ -97,7 +99,8 @@ async function tournamentView() {
 
   const actions = [];
   if (can('tournaments.manage')) {
-    if (t.status === 'draft') actions.push(`<button class="primary" data-action="start">Turnier starten und auslosen</button>`);
+    if (t.status === 'draft') actions.push(`<button class="primary" data-action="draw">🎲 Auslosen</button>`);
+    if (t.status !== 'draft') actions.push(`<button type="button" data-action="draw-show" title="Spielt die Auslosung in der Liveansicht noch einmal ab">🎬 Auslosung auf dem Bildschirm zeigen</button>`);
     if (t.format === 'group' && t.status === 'running' && !hasKo) {
       const open = d.matches.filter(m => m.status === 'pending').length;
       actions.push(`<button class="primary" data-action="ko" ${open ? 'disabled' : ''}>K.-o.-Runde auslosen</button>${open ? `<span class="hint">noch ${open} Gruppenspiele offen</span>` : ''}`);
@@ -119,6 +122,7 @@ async function tournamentView() {
       <a class="link" href="/tischtennis/live#t=${t.id}" target="_blank" rel="noopener">Liveansicht (Bildschirm)</a>
       ${can('tournaments.manage') ? `<button class="link" type="button" data-action="visitor-qr">Gastlink &amp; QR-Code</button>` : ''}</p>
     <div id="qrbox"></div>
+    <div id="drawbox">${S.draw && t.status === 'draft' ? drawPreview(d, S.draw) : ''}</div>
     ${actions.length ? `<div class="actions">${actions.join('')}</div>` : ''}
     ${renderTabs(tabs, S.tab)}
     <div class="tab-body">${body}</div>`);
@@ -420,10 +424,17 @@ app.addEventListener('click', e => {
   if (el.tagName === 'A') e.preventDefault();
   const handlers = {
     nav: () => { S.view = el.dataset.view; S.tab = null; render(); },
-    open: () => { S.view = 'tournament'; S.tid = Number(id); S.tab = null; S.editing.clear(); render(); },
+    open: () => { S.view = 'tournament'; S.tid = Number(id); S.tab = null; S.draw = null; S.editing.clear(); render(); },
     logout: () => run(async () => { await api('/api/auth/logout', { method: 'POST' }); S.user = null; S.view = 'list'; }),
-    start: () => confirm('Turnier jetzt starten? Danach lassen sich Teilnehmer und Modus nicht mehr ändern.') &&
-      run(async () => { await api(`/api/tournaments/${S.tid}/start`, { method: 'POST' }); S.tab = 'matches'; }, 'Turnier gestartet, Spiele ausgelost.'),
+    draw: () => newDraw(),
+    'draw-again': () => newDraw(),
+    'draw-close': () => { S.draw = null; document.getElementById('drawbox').innerHTML = ''; },
+    'draw-start': () => run(async () => {
+      await api(`/api/tournaments/${S.tid}/start`, { method: 'POST', body: { order: S.draw.order } });
+      S.draw = null;
+      S.tab = S.data.tournament.format === 'ko' ? 'bracket' : 'matches';
+    }, 'Turnier gestartet. Die Liveansicht zeigt jetzt die Auslosung.'),
+    'draw-show': () => run(() => api(`/api/tournaments/${S.tid}/draw-show`, { method: 'POST' }), 'Die Liveansicht zeigt die Auslosung gleich noch einmal.'),
     ko: () => run(async () => { await api(`/api/tournaments/${S.tid}/ko`, { method: 'POST' }); S.tab = 'bracket'; }, 'K.-o.-Runde ausgelost.'),
     reset: () => confirm('Alle Spiele und Ergebnisse dieses Turniers löschen? Die Teilnehmer bleiben erhalten.') &&
       run(() => api(`/api/tournaments/${S.tid}/reset`, { method: 'POST' }), 'Auslosung zurückgesetzt.'),
@@ -487,6 +498,46 @@ app.addEventListener('change', e => {
 app.addEventListener('input', e => {
   if (e.target.matches('.fbform input[name="g1"], .fbform input[name="g2"]')) syncScorerFields(e.target.closest('form'));
 });
+
+/* ---------- Auslosung mit Vorschau ----------
+   Der Server lost aus, ohne etwas zu speichern. Erst „So starten“ übernimmt genau
+   diese Reihenfolge. Jeder Klick auf „Neu losen“ lost komplett neu. */
+async function newDraw() {
+  try {
+    const n = (S.draw?.n || 0) + 1;
+    S.draw = await api(`/api/tournaments/${S.tid}/draw-preview`, { method: 'POST' });
+    S.draw.n = n;
+    document.getElementById('drawbox').innerHTML = drawPreview(S.data, S.draw);
+    document.getElementById('drawbox').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } catch (err) { toast(err.message, true); }
+}
+function drawPreview(d, plan) {
+  const P = nameMap(d.players);
+  let i = 0;
+  const nm = (id) => `<span class="dname" style="--i:${i++}">${id == null ? '<span class="muted">Freilos</span>' : esc(P[id]?.name || '?')}</span>`;
+  let body, lead;
+  if (plan.kind === 'groups') {
+    lead = `${plan.groups.length} Gruppen, jeder gegen jeden in der Gruppe:`;
+    body = `<div class="draw-groups">${plan.groups.map((g, k) => `<div class="draw-group"><h3>Gruppe ${String.fromCharCode(65 + k)}</h3>${g.map(nm).join('')}</div>`).join('')}</div>`;
+  } else {
+    const byes = plan.pairs.filter((p) => p[0] == null || p[1] == null).length;
+    lead = plan.kind === 'league'
+      ? 'Jeder spielt gegen jeden. So sieht die erste Runde aus:'
+      : `Erste Runde${byes ? ` – ${byes} Freilos${byes === 1 ? '' : 'e'}` : ''}${d.tournament.double_elim ? ' (Gewinnerbaum)' : ''}:`;
+    body = `<ol class="draw-pairs">${plan.pairs.map((p) => `<li>${nm(p[0])}<span class="vs">–</span>${nm(p[1])}</li>`).join('')}</ol>`;
+  }
+  return `<div class="card draw-card" data-n="${plan.n}">
+    <h2>🎲 Auslosung</h2>
+    <p class="hint">${esc(lead)}</p>
+    ${body}
+    <p class="hint">Noch ist nichts gespeichert. Gefällt die Auslosung nicht, einfach neu losen. Beim Start zeigt die Liveansicht die Auslosung als Show.</p>
+    <div class="row">
+      <button class="primary" type="button" data-action="draw-start">So starten</button>
+      <button type="button" data-action="draw-again">🎲 Neu losen</button>
+      <button class="link" type="button" data-action="draw-close">Abbrechen</button>
+    </div>
+  </div>`;
+}
 
 /* ---------- Gastlink mit QR-Code ---------- */
 function guestUntilText(until) {

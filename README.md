@@ -331,6 +331,25 @@ Beim Anlegen eines Turniers wählt man die **Sportart**. Die Adresse bleibt
   mit Vorschlägen aus dem Kader. „Max“ zweimal eintragen = zwei Tore von Max.
 - Bestehende Turniere sind automatisch Tischtennis-Turniere.
 
+### Auslosung
+
+In der Turnierleitung auf **„🎲 Auslosen“**: Die Auslosung erscheint erst als **Vorschau**
+(erste Runde mit Freilosen, die Gruppen oder bei der Liga die erste Runde). Gespeichert ist
+noch nichts – **„Neu losen“** lost komplett neu, **„So starten“** übernimmt genau diese
+Auslosung. Ändern sich die Teilnehmer, verfällt die Vorschau.
+
+Beim Start zeigt die **Liveansicht die Auslosung als Show**: Die Namen laufen durch eine
+Lostrommel und fliegen nacheinander an ihren Platz. Klick oder Taste zeigt alles sofort.
+Jeder Bildschirm spielt eine Auslosung nur einmal (innerhalb von 10 Minuten nach dem Start);
+**„🎬 Auslosung auf dem Bildschirm zeigen“** spielt sie noch einmal ab.
+
+### Turnierbaum am Handy
+
+Am Handy zeigt der Turnierbaum **eine Runde auf einmal**: oben Reiter für die Runden (mit
+„erledigt/gesamt“ und rotem Punkt bei Live-Spielen), seitlich wischen wechselt die Runde.
+Vorgewählt ist die aktuelle Runde. Freilose stehen als eine Zeile unter der Runde. Am
+Rechner bleibt der ganze Baum mit Linien.
+
 ### Liveticker, Tippspiel, Spielerprofile
 
 - **Liveticker**: In der Turnierleitung bei einem offenen Spiel auf „▶ Live schalten“ – dann
@@ -377,7 +396,10 @@ am Ende erscheint der Turniersieg mit Konfetti. Knopf „Vollbild“ unten recht
 
 - Bekommt ein Spiel eine Tischnummer, blendet der Bildschirm einen **Aufruf** ein:
   „Bitte an Tisch 4 – Clara Wolf gegen Hugo Feld“.
-- Live geschaltete Spiele zeigen den **Spielstand** direkt auf der Tischkarte.
+- Sobald ein Spiel **live** gezählt wird, erscheint es als große **Anzeigetafel**: Namen,
+  gewonnene Sätze und die Punkte im aktuellen Satz (Fußball: Tore), dazu „Satzball“/
+  „Matchball“, die bisherigen Sätze und wie lange das Spiel läuft. Bis zu vier Tafeln
+  gleichzeitig, darunter die übrigen Tische und die nächsten Spiele.
 - Unten läuft eine **Laufschrift** mit den letzten Ergebnissen.
 
 Tipp: Tisch- bzw. Platznummern in der Turnierleitung eintragen – dann erscheinen

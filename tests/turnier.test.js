@@ -39,3 +39,34 @@ test("Vereinsrangliste: Elo", () => {
   assert.equal(draw[0].rating, 1000);
   assert.equal(draw[0].draws, 1);
 });
+
+test("Auslosung: Vorschau-Plan für K.-o., Doppel-K.-o., Gruppen und Liga", () => {
+  const ids = [11, 12, 13, 14, 15, 16];
+  const ko = L.drawPlan({ format: "ko" }, ids);
+  assert.equal(ko.kind, "ko");
+  assert.equal(ko.pairs.length, 4);
+  assert.deepEqual(ko.pairs[0], [11, null], "Erster bekommt das Freilos");
+  assert.deepEqual(ko.pairs.flat().filter((x) => x != null).sort(), [...ids].sort(), "jeder genau einmal");
+  assert.equal(ko.pairs.flat().filter((x) => x == null).length, 2);
+
+  assert.equal(L.drawPlan({ format: "ko", double_elim: true }, ids).ok, false, "Loserbracket nur mit Zweierpotenz");
+  assert.equal(L.drawPlan({ format: "ko", double_elim: true }, ids.slice(0, 4)).pairs.length, 2);
+
+  const g = L.drawPlan({ format: "group", group_count: 2, advance_per_group: 2 }, ids);
+  assert.deepEqual(g.groups, [[11, 14, 15], [12, 13, 16]], "Schlangenlinie");
+  assert.equal(L.drawPlan({ format: "group", group_count: 4, advance_per_group: 1 }, ids).ok, false);
+  assert.equal(L.drawPlan({ format: "group", group_count: 2, advance_per_group: 4 }, ids).ok, false);
+
+  const lg = L.drawPlan({ format: "league" }, ids.slice(0, 5));
+  assert.equal(lg.kind, "league");
+  assert.equal(lg.pairs.length, 2, "bei 5 Leuten hat Runde 1 zwei Spiele");
+  assert.equal(L.drawPlan({ format: "ko" }, [1]).ok, false);
+});
+
+test("Auslosung: übernommene Reihenfolge muss genau die Teilnehmer enthalten", () => {
+  assert.ok(L.isPermutationOf([3, 1, 2], [1, 2, 3]));
+  assert.ok(!L.isPermutationOf([1, 2], [1, 2, 3]), "jemand fehlt");
+  assert.ok(!L.isPermutationOf([1, 1, 2], [1, 2, 3]), "doppelt");
+  assert.ok(!L.isPermutationOf([1, 2, 4], [1, 2, 3]), "fremd");
+  assert.ok(!L.isPermutationOf("1,2,3", [1, 2, 3]));
+});

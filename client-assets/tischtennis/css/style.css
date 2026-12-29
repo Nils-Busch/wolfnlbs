@@ -368,3 +368,45 @@ table.scorers td.left:nth-child(3) { color: var(--muted); }
 .guestbox .row { margin-bottom: 8px; }
 .guest-on { color: var(--win); font-weight: 700; }
 .guest-off { color: var(--muted); font-weight: 700; }
+
+/* ---------- Update 34: Auslosung mit Vorschau ---------- */
+.draw-card h2 { margin: 0 0 4px; }
+.draw-pairs { list-style: none; counter-reset: dp; margin: 12px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; }
+.draw-pairs li { counter-increment: dp; display: grid; grid-template-columns: auto 1fr auto 1fr; align-items: center; gap: 8px; background: var(--vh-surface-2, var(--card)); border: 1px solid var(--rule); border-radius: 10px; padding: 8px 12px; }
+.draw-pairs li::before { content: counter(dp); font: 700 .85rem var(--display); color: var(--muted, #777); min-width: 1.2em; }
+.draw-pairs .vs { color: var(--muted, #777); }
+.draw-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 12px 0; }
+.draw-group { background: var(--vh-surface-2, var(--card)); border: 1px solid var(--rule); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; align-content: start; }
+.draw-group h3 { margin: 0 0 4px; font: 700 1rem var(--display); color: var(--red-deep); }
+.dname { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: tt-draw-in .45s var(--ease) both; animation-delay: calc(var(--i) * 45ms); }
+@keyframes tt-draw-in { from { opacity: 0; transform: translateY(-8px) scale(.96); } }
+@media (prefers-reduced-motion: reduce) { .dname { animation: none; } }
+
+/* ---------- Update 34: Turnierbaum am Handy, eine Runde auf einmal ---------- */
+.bk-m { display: none; }
+@media (max-width: 720px) {
+  .bk > .bracket { display: none; }
+  .bk-m { display: block; }
+}
+.bk-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -4px 12px; padding: 2px 4px; }
+.bk-chips::-webkit-scrollbar { display: none; }
+.bk-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--rule); background: var(--card); color: var(--ink, inherit); border-radius: 999px; padding: 7px 13px; font: 700 .95rem var(--display); cursor: pointer; transition: background .2s, color .2s, border-color .2s; }
+.bk-chip small { font: 600 .78rem var(--body); color: var(--muted); }
+.bk-chip.now { border-color: var(--red); }
+.bk-chip.live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--red); animation: tt-bk-blink 1.6s infinite; }
+.bk-chip[aria-selected="true"] { background: var(--red); border-color: var(--red); color: #fff; }
+.bk-chip[aria-selected="true"] small { color: rgba(255, 255, 255, .85); }
+.bk-chip[aria-selected="true"].live::before { background: #fff; }
+@keyframes tt-bk-blink { 50% { opacity: .3; } }
+.bk-body { touch-action: pan-y; }
+.bk-panel { display: grid; gap: 10px; }
+.bk-panel[hidden] { display: none; }
+.bk-panel.in-r { animation: tt-bk-in-r .32s var(--ease) both; }
+.bk-panel.in-l { animation: tt-bk-in-l .32s var(--ease) both; }
+@keyframes tt-bk-in-r { from { opacity: 0; transform: translateX(28px); } }
+@keyframes tt-bk-in-l { from { opacity: 0; transform: translateX(-28px); } }
+.bk-panel .bmatch .side { padding: 9px 12px; }
+.bk-byes { margin: 2px 2px 0; color: var(--muted); font-size: .92rem; line-height: 1.5; }
+.bk-byes span { color: var(--ink, inherit); font-weight: 600; cursor: pointer; }
+.bk-hint { margin: 12px 0 0; text-align: center; color: var(--muted); font-size: .82rem; }
+@media (prefers-reduced-motion: reduce) { .bk-panel.in-r, .bk-panel.in-l, .bk-chip.live::before { animation: none; } }

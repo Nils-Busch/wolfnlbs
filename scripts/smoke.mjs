@@ -354,6 +354,27 @@ try {
   r0 = await send("/api/konto/auth/login", admin, { method: "POST", body: JSON.stringify({ username: "admin", password: ADMIN_PW }) });
 
   // Turnier-Gastlink: nur dieses Turnier, nur ansehen und tippen
+  // Auslosung mit Vorschau (Update 34)
+  {
+    const dt = (await (await send("/api/tischtennis/tournaments", admin, { method: "POST", body: JSON.stringify({ name: "Losturnier", format: "ko", best_of: 1, sport: "tabletennis" }) })).json()).id;
+    for (const n of ["Anna", "Ben", "Clara", "David", "Emil"]) await send(`/api/tischtennis/tournaments/${dt}/players`, admin, { method: "POST", body: JSON.stringify({ name: n }) });
+    const pv = await (await send(`/api/tischtennis/tournaments/${dt}/draw-preview`, admin, { method: "POST", body: "{}" })).json();
+    pv.kind === "ko" && pv.pairs.length === 4 && pv.order.length === 5 ? ok("Auslosung: Vorschau") : bad(`Vorschau ${JSON.stringify(pv)}`);
+    const still = await (await send(`/api/tischtennis/tournaments/${dt}`, admin)).json();
+    still.tournament.status === "draft" && !still.matches.length ? ok("Auslosung: Vorschau speichert nichts") : bad("Vorschau hat gespeichert");
+    (await send(`/api/tischtennis/tournaments/${dt}/start`, admin, { method: "POST", body: JSON.stringify({ order: pv.order.slice(1) }) })).status === 409 ? ok("Auslosung: veraltete Vorschau abgewiesen") : bad("veraltete Vorschau angenommen");
+    (await send(`/api/tischtennis/tournaments/${dt}/start`, admin, { method: "POST", body: JSON.stringify({ order: pv.order }) })).ok ? ok("Auslosung: mit Vorschau gestartet") : bad("Start mit Vorschau");
+    const run = await (await send(`/api/tischtennis/tournaments/${dt}`, admin)).json();
+    const r1 = run.matches.filter((x) => x.phase === "ko" && x.round === 1).sort((a, b) => a.position - b.position).map((x) => [x.player1_id, x.player2_id]);
+    JSON.stringify(r1) === JSON.stringify(pv.pairs) ? ok("Auslosung: Baum wie in der Vorschau") : bad(`Baum ${JSON.stringify(r1)} ≠ ${JSON.stringify(pv.pairs)}`);
+    const at = run.tournament.draw_show_at;
+    at > 0 ? ok("Auslosung: Show für die Liveansicht vorgemerkt") : bad("draw_show_at fehlt");
+    await new Promise((r) => setTimeout(r, 5));
+    (await send(`/api/tischtennis/tournaments/${dt}/draw-show`, admin, { method: "POST", body: "{}" })).ok &&
+    (await (await send(`/api/tischtennis/tournaments/${dt}`, admin)).json()).tournament.draw_show_at > at ? ok("Auslosung: nochmal zeigen") : bad("nochmal zeigen");
+    (await send(`/api/tischtennis/tournaments/${dt}/draw-preview`, admin, { method: "POST", body: "{}" })).status === 409 ? ok("Auslosung: keine Vorschau nach dem Start") : bad("Vorschau nach Start");
+  }
+
   const tid = (await (await send("/api/tischtennis/tournaments", admin, { method: "POST", body: JSON.stringify({ name: "Hallenturnier", format: "league", best_of: 3, sport: "tabletennis" }) })).json()).id;
   for (const n of ["Anna", "Ben"]) await send(`/api/tischtennis/tournaments/${tid}/players`, admin, { method: "POST", body: JSON.stringify({ name: n }) });
   await send(`/api/tischtennis/tournaments/${tid}/start`, admin, { method: "POST", body: "{}" });

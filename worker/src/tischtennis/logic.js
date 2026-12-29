@@ -275,3 +275,44 @@ export function eloRanking(games) {
     .map((p) => ({ ...p, rating: Math.round(p.rating), best: Math.round(p.best), history: p.history.map(Math.round) }))
     .sort((a, b) => b.rating - a.rating || b.games - a.games);
 }
+
+/* ---------- Auslosung ----------
+   Prüft, ob sich das Turnier mit dieser Teilnehmerzahl starten lässt, und beschreibt,
+   was die Auslosung ergibt – für die Vorschau in der Turnierleitung und die Show auf
+   dem Bildschirm. orderedIds = Teilnehmer in Los-Reihenfolge (Gesetzte zuerst).
+   Liefert { ok:true, kind:'ko'|'groups'|'league', pairs|groups } oder { ok:false, error }. */
+export function drawPlan(t, orderedIds) {
+  const n = orderedIds.length;
+  if (n < 2) return { ok: false, error: 'Mindestens 2 Teilnehmer nötig.' };
+  if (t.format === 'ko') {
+    if (t.double_elim && (!isPow2(n) || n < 4))
+      return { ok: false, error: `Loserbracket braucht eine Zweierpotenz an Teilnehmern (4, 8, 16, 32 …). Aktuell: ${n}. Teilnehmerzahl anpassen oder einfaches K.-o. wählen.` };
+    const size = Math.max(2, nextPow2(n));
+    const order = seedOrder(size);
+    const pairs = [];
+    for (let p = 0; p < size / 2; p++) pairs.push([orderedIds[order[2 * p] - 1] ?? null, orderedIds[order[2 * p + 1] - 1] ?? null]);
+    return { ok: true, kind: 'ko', pairs };
+  }
+  if (t.format === 'league') {
+    const pairs = roundRobin(orderedIds).filter((m) => m.round === 1).map((m) => [m.a, m.b]);
+    return { ok: true, kind: 'league', pairs };
+  }
+  const g = t.group_count;
+  if (n < g * 2) return { ok: false, error: `Für ${g} Gruppen sind mindestens ${g * 2} Teilnehmer nötig.` };
+  const minSize = Math.floor(n / g);
+  if (t.advance_per_group > minSize) return { ok: false, error: `Pro Gruppe können höchstens ${minSize} weiterkommen (kleinste Gruppe hat ${minSize} Spieler).` };
+  if (g * t.advance_per_group < 2) return { ok: false, error: 'Für die KO-Phase müssen mindestens 2 Spieler weiterkommen.' };
+  return { ok: true, kind: 'groups', groups: snakeGroups(orderedIds, g) };
+}
+
+/** Ist order genau eine Anordnung der Teilnehmer ids (jede einmal)? */
+export function isPermutationOf(order, ids) {
+  if (!Array.isArray(order) || order.length !== ids.length) return false;
+  const set = new Set(ids);
+  const seen = new Set();
+  for (const x of order) {
+    if (!set.has(x) || seen.has(x)) return false;
+    seen.add(x);
+  }
+  return true;
+}

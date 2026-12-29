@@ -502,36 +502,62 @@ export async function handleTischtennisApi(request, env, path, ctx = {}) {
       const t = await env.DB.prepare("SELECT * FROM tournaments WHERE id = ?").bind(id).first();
       if (!t) fail(404, "Turnier nicht gefunden.");
       if (t.status !== "draft") fail(409, "Turnier läuft bereits.");
+      const b = await readBody();
       const playersRaw = await env.DB.prepare("SELECT * FROM players WHERE tournament_id = ?").bind(id).all();
       const players = playersRaw.results;
-      if (players.length < 2) fail(400, "Mindestens 2 Teilnehmer nötig.");
-      const ordered = orderPlayers(players);
+      // Mit Vorschau: genau die Auslosung übernehmen, die in der Turnierleitung zu sehen war.
+      let ordered;
+      if (b.order !== undefined) {
+        if (!L.isPermutationOf(b.order, players.map((p) => p.id)))
+          fail(409, "Die Teilnehmer haben sich seit der Vorschau geändert – bitte neu auslosen.");
+        ordered = b.order;
+      } else {
+        ordered = orderPlayers(players);
+      }
+      const plan = L.drawPlan(t, ordered);
+      if (!plan.ok) fail(400, plan.error);
 
       if (t.format === "ko") {
-        if (t.double_elim) {
-          if (!L.isPow2(ordered.length) || ordered.length < 4)
-            fail(400, `Loserbracket braucht eine Zweierpotenz an Teilnehmern (4, 8, 16, 32 …). Aktuell: ${ordered.length}. Teilnehmerzahl anpassen oder einfaches K.-o. wählen.`);
-          await createDoubleKo(env, id, ordered);
-        } else {
-          await createKo(env, id, ordered);
-        }
+        if (t.double_elim) await createDoubleKo(env, id, ordered);
+        else await createKo(env, id, ordered);
       } else if (t.format === "league") {
         await env.DB.prepare("UPDATE players SET group_no = 1 WHERE tournament_id = ?").bind(id).run();
         await createRoundRobin(env, id, 1, ordered);
       } else {
-        const g = t.group_count;
-        if (players.length < g * 2) fail(400, `Für ${g} Gruppen sind mindestens ${g * 2} Teilnehmer nötig.`);
-        const minSize = Math.floor(players.length / g);
-        if (t.advance_per_group > minSize) fail(400, `Pro Gruppe können höchstens ${minSize} weiterkommen (kleinste Gruppe hat ${minSize} Spieler).`);
-        if (g * t.advance_per_group < 2) fail(400, "Für die KO-Phase müssen mindestens 2 Spieler weiterkommen.");
-        const groups = L.snakeGroups(ordered, g);
-        for (let i = 0; i < g; i++) {
+        const groups = plan.groups;
+        for (let i = 0; i < groups.length; i++) {
           await env.DB.batch(groups[i].map((pid) => env.DB.prepare("UPDATE players SET group_no = ? WHERE id = ?").bind(i + 1, pid)));
           await createRoundRobin(env, id, i + 1, groups[i]);
         }
       }
-      await env.DB.prepare("UPDATE tournaments SET status = 'running' WHERE id = ?").bind(id).run();
+      // draw_show_at: Die Liveansicht zeigt die Auslosung als Show.
+      await env.DB.prepare("UPDATE tournaments SET status = 'running', draw_show_at = ? WHERE id = ?").bind(Date.now(), id).run();
       await updateStatus(env, id);
+      return securityHeaders(json({ ok: true }));
+    }
+
+    // Auslosung vorab ansehen: nichts wird gespeichert, jeder Aufruf lost neu.
+    if ((m = path.match(/^\/tournaments\/(\d+)\/draw-preview$/)) && method === "POST") {
+      requirePerm("tournaments.manage");
+      const id = intId(m[1]);
+      const t = await env.DB.prepare("SELECT * FROM tournaments WHERE id = ?").bind(id).first();
+      if (!t) fail(404, "Turnier nicht gefunden.");
+      if (t.status !== "draft") fail(409, "Turnier läuft bereits.");
+      const playersRaw = await env.DB.prepare("SELECT * FROM players WHERE tournament_id = ?").bind(id).all();
+      const ordered = orderPlayers(playersRaw.results);
+      const plan = L.drawPlan(t, ordered);
+      if (!plan.ok) fail(400, plan.error);
+      return securityHeaders(json({ order: ordered, ...plan }));
+    }
+
+    // Auslosung noch einmal auf dem Bildschirm zeigen
+    if ((m = path.match(/^\/tournaments\/(\d+)\/draw-show$/)) && method === "POST") {
+      requirePerm("tournaments.manage");
+      const id = intId(m[1]);
+      const t = await env.DB.prepare("SELECT status FROM tournaments WHERE id = ?").bind(id).first();
+      if (!t) fail(404, "Turnier nicht gefunden.");
+      if (t.status === "draft") fail(409, "Das Turnier ist noch nicht ausgelost.");
+      await env.DB.prepare("UPDATE tournaments SET draw_show_at = ? WHERE id = ?").bind(Date.now(), id).run();
       return securityHeaders(json({ ok: true }));
     }
 

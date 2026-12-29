@@ -6,7 +6,7 @@
 const app = document.getElementById('app');
 const REFRESH_MS = 5000;
 const ROTATE_MS = 12000;
-const L = { id: null, data: null, page: 0, pages: [], lastOk: 0, timers: [], turned: false, seenTables: null, calls: [], calling: false, champShown: null };
+const L = { id: null, data: null, page: 0, pages: [], lastOk: 0, timers: [], turned: false, seenTables: null, calls: [], calling: false, champShown: null, drawing: false, drawSeen: 0 };
 const isLive = (m) => !!m.live && m.status === 'pending';
 
 function currentId() {
@@ -145,9 +145,12 @@ function render() {
   if (L.page >= L.pages.length) L.page = 0;
   const page = L.pages[L.page];
 
+  const liveNow = atTables.filter(isLive);
   let main;
   if (t.status === 'draft') {
     main = `<div class="cols" style="grid-template-columns:1fr"><div class="col"><p class="live-empty">Das Turnier startet gleich – ${d.players.length} ${W.entrants} gemeldet.</p></div></div>`;
+  } else if (liveNow.length) {
+    main = liveLayout(d, P, W, liveNow, atTables.filter((m) => !isLive(m)), next, waiting, page);
   } else {
     main = `<div class="cols">
       <section class="col">
@@ -213,6 +216,206 @@ function render() {
     VH.confetti({ colors: ['#ff2b08', '#3ec2dc', '#ffffff', '#f1c40f'], count: 140 });
   }
   detectCalls(d, P, W);
+  maybeDrawShow(d);
+}
+
+/* ---------- Große Anzeigetafel für laufende Spiele ----------
+   Sobald ein Spiel live gezählt wird, rückt es groß in die Mitte: Namen, gewonnene
+   Sätze und die Punkte im aktuellen Satz (Fußball: Tore). Bis zu vier Tafeln,
+   daneben klein die übrigen Tische, die nächsten Spiele und die blätternde Spalte. */
+const MAX_BOARDS = 4;
+function ballBadge(m, d, lp) {
+  if (m.fb || !lp.cur) return '';
+  const need = (d.tournament.best_of + 1) / 2;
+  const [a, b] = lp.cur;
+  const lead = a > b ? 0 : b > a ? 1 : -1;
+  if (lead < 0 || Math.max(a, b) < 10) return '';
+  return lp.main[lead] + 1 === need ? '<span class="bd-ball match">Matchball</span>' : '<span class="bd-ball">Satzball</span>';
+}
+function board(m, d, P, W) {
+  const lp = liveParts(m);
+  const fb = !!m.fb;
+  const pts = fb ? lp.main : lp.cur;
+  const lead = pts[0] > pts[1] ? 1 : pts[1] > pts[0] ? 2 : 0;
+  const prev = fb ? [] : ((m.live && m.live.sets) || []).slice(0, -1);
+  const mins = m.live && m.live.since ? Math.max(0, Math.floor((Date.now() - m.live.since) / 60000)) : null;
+  const row = (idx) => `<div class="bd-row ${lead === idx ? 'lead' : ''}">
+      <span class="bd-name">${nameOf(P, idx === 1 ? m.player1_id : m.player2_id)}</span>
+      ${fb ? '' : `<span class="bd-sets" title="Sätze"><b data-val="${lp.main[idx - 1]}" data-vkey="bs${idx}${m.id}">${lp.main[idx - 1]}</b></span>`}
+      <span class="bd-pts"><b data-val="${pts[idx - 1]}" data-vkey="bp${idx}${m.id}">${pts[idx - 1]}</b></span>
+    </div>`;
+  return `<article class="board ${fb ? 'fb' : ''}" data-key="bd${m.id}">
+    <header class="bd-head"><span class="lt">Live</span><span class="bd-t">${esc(matchTitle(m, d))}</span>
+      ${m.table_no ? `<span class="bd-no">${esc(W.table)} ${m.table_no}</span>` : ''}</header>
+    <div class="bd-cols">${fb ? '<span></span><span>Tore</span>' : '<span></span><span>Sätze</span><span>Punkte</span>'}</div>
+    ${row(1)}${row(2)}
+    <footer class="bd-foot">${fb ? '' : `<span>${lp.setNo}. Satz</span>${ballBadge(m, d, lp)}`}
+      ${prev.length ? `<span class="bd-prev">${prev.map(([a, b]) => `${a}:${b}`).join(' · ')}</span>` : ''}
+      ${mins != null ? `<span class="bd-min">seit ${mins} Min.</span>` : ''}</footer>
+  </article>`;
+}
+function liveLayout(d, P, W, live, others, next, waiting, page) {
+  const shown = live.slice(0, MAX_BOARDS);
+  const rest = [...live.slice(MAX_BOARDS), ...others];
+  const k = shown.length === 1 ? 4 : 2; // bei mehreren Tafeln weniger Platz darunter
+  const tables = rest.length
+    ? `<div><h2>${esc(W.tables)}</h2><ul class="mini">${rest.slice(0, k).map((m) => `<li data-key="tc${m.id}"><span class="mno">${m.table_no ? `${esc(W.table)} ${m.table_no}` : 'Live'}</span><span class="pair">${nameOf(P, m.player1_id)} – ${nameOf(P, m.player2_id)}</span>${isLive(m) ? `<span class="msc">${esc(liveText(m))}</span>` : ''}</li>`).join('')}</ul>${rest.length > k ? `<p class="more">+ ${rest.length - k} weitere</p>` : ''}</div>`
+    : '';
+  const nextBox = `<div class="next-col"><h2 class="cyan">Als Nächstes</h2>${
+    next.length
+      ? `<ul class="mini">${next.slice(0, k).map((m) => `<li data-key="n${m.id}"><span class="mno">${esc(matchTitle(m, d))}</span><span class="pair">${nameOf(P, m.player1_id)} – ${nameOf(P, m.player2_id)}</span></li>`).join('')}</ul>${next.length > k ? `<p class="more">+ ${next.length - k} weitere Spiele</p>` : ''}`
+      : `<p class="more">${waiting ? `${waiting} Spiel${waiting === 1 ? '' : 'e'} warten auf Sieger.` : 'Keine weiteren Spiele bereit.'}</p>`
+  }</div>`;
+  return `<div class="cols has-live">
+    <section class="col boards-col">
+      <div class="boards n${shown.length}">${shown.map((m) => board(m, d, P, W)).join('')}</div>
+      <div class="sub ${tables ? '' : 'only-next'}">${tables}${nextBox}</div>
+    </section>
+    <section class="col">
+      ${page ? `<div class="pagebox ${L.turned ? 'turn' : ''}"><h2>${esc(page.title)}${L.pages.length > 1 ? `<span class="page">${L.pages.map((_, i) => `<i class="${i === L.page ? 'on' : ''}"></i>`).join('')}</span>` : ''}</h2>${page.html}</div>` : '<h2>Tabelle</h2><p class="more">Noch keine Ergebnisse.</p>'}
+    </section>
+  </div>`;
+}
+
+/* ---------- Auslosung als Show ----------
+   Nach dem Start (oder „Auslosung auf dem Bildschirm zeigen“ in der Turnierleitung)
+   werden die Namen nacheinander aus der Lostrommel gezogen und fliegen an ihren
+   Platz: erste Runde im K.-o., Gruppen oder erste Runde der Liga. Klick oder Taste
+   überspringt. Jede Auslosung läuft auf einem Bildschirm nur einmal. */
+const DRAW_FRESH_MS = 10 * 60_000;
+function maybeDrawShow(d) {
+  const at = d.tournament.draw_show_at || 0;
+  if (!at || d.tournament.status === 'draft' || Date.now() - at > DRAW_FRESH_MS || L.drawing) return;
+  const key = `tt-drawshow-${d.tournament.id}`;
+  let seen = 0;
+  try { seen = Number(localStorage.getItem(key)) || 0; } catch {}
+  if (seen >= at || L.drawSeen >= at) return;
+  L.drawSeen = at;
+  try { localStorage.setItem(key, String(at)); } catch {}
+  const plan = drawFromData(d);
+  if (plan) runDrawShow(d, plan);
+}
+function drawFromData(d) {
+  const t = d.tournament;
+  if (t.format === 'group') {
+    const gs = [...new Set(d.players.map((p) => p.group_no).filter(Boolean))].sort((a, b) => a - b);
+    if (!gs.length) return null;
+    return { kind: 'groups', groups: gs.map((g) => d.players.filter((p) => p.group_no === g).map((p) => p.id)) };
+  }
+  const first = t.format === 'league'
+    ? d.matches.filter((m) => m.phase === 'group' && m.round === 1)
+    : d.matches.filter((m) => m.phase === 'ko' && (m.bracket || 'wb') === 'wb' && m.round === 1);
+  if (!first.length) return null;
+  // Freilos: Der Sieger steht schon im Spiel, das zweite Feld bleibt leer.
+  const pairs = first.sort((a, b) => a.position - b.position).map((m) => [m.player1_id ?? null, m.player2_id ?? null]);
+  return { kind: t.format === 'league' ? 'league' : 'ko', pairs };
+}
+function runDrawShow(d, plan) {
+  const P = nameMap(d.players);
+  const W = words(d);
+  const nm = (id) => (id == null ? null : P[id]?.name || '?');
+  // Felder in Ziehreihenfolge
+  const slots = [];
+  let html;
+  if (plan.kind === 'groups') {
+    const size = Math.max(...plan.groups.map((g) => g.length));
+    html = `<div class="ds-groups" style="--cols:${plan.groups.length};--rows:${size}">${plan.groups
+      .map((g, k) => `<div class="ds-group"><h3>Gruppe ${String.fromCharCode(65 + k)}</h3>${g.map(() => '<div class="ds-slot"></div>').join('')}</div>`)
+      .join('')}</div>`;
+    // reihum ziehen: erst je Gruppe der erste, dann der zweite …
+    for (let r = 0; r < size; r++) plan.groups.forEach((g, k) => { if (g[r] !== undefined) slots.push({ sel: [k, r], name: nm(g[r]) }); });
+  } else {
+    const n = plan.pairs.length;
+    const cols = n <= 2 ? n : n <= 4 ? 2 : n <= 6 || n === 9 ? 3 : 4;
+    html = `<div class="ds-pairs" style="--cols:${cols};--rows:${Math.ceil(n / cols)}">${plan.pairs
+      .map((_, i) => `<div class="ds-pair"><span class="ds-nr">Spiel ${i + 1}</span><div class="ds-slot"></div><span class="ds-vs">gegen</span><div class="ds-slot"></div></div>`)
+      .join('')}</div>`;
+    plan.pairs.forEach((p, i) => p.forEach((id, j) => slots.push({ sel: [i, j], name: nm(id) })));
+  }
+  const el = document.createElement('div');
+  el.className = 'drawshow';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-label', 'Auslosung');
+  el.innerHTML = `<header class="ds-head"><span class="ds-k">Auslosung</span><h1>${esc(d.tournament.name)}</h1>
+      <span class="ds-sub">${plan.kind === 'groups' ? `${plan.groups.length} Gruppen` : plan.kind === 'league' ? '1. Runde' : (d.koRoundNames?.wb || {})[1] || 'Erste Runde'}</span></header>
+    <div class="ds-drum"><span class="ds-cur">&nbsp;</span></div>
+    <div class="ds-board">${html}</div>
+    <p class="ds-skip">Klick oder Taste: alles sofort zeigen</p>`;
+  document.body.appendChild(el);
+  L.drawing = true;
+  const slotOf = (s) => (plan.kind === 'groups'
+    ? el.querySelectorAll('.ds-group')[s.sel[0]].querySelectorAll('.ds-slot')[s.sel[1]]
+    : el.querySelectorAll('.ds-pair')[s.sel[0]].querySelectorAll('.ds-slot')[s.sel[1]]);
+  const cur = el.querySelector('.ds-cur');
+  const pool = slots.filter((s) => s.name).map((s) => s.name);
+  const real = pool.length;
+  const per = Math.max(650, Math.min(1600, 30000 / Math.max(1, real)));
+  const timers = [];
+  let i = 0;
+  let done = false;
+  const fill = (s, animate) => {
+    const box = slotOf(s);
+    box.innerHTML = s.name ? `<span>${esc(s.name)}</span>` : '<span class="free">Freilos</span>';
+    box.classList.add('on');
+    if (animate && s.name && !prefersReduced()) {
+      const a = cur.getBoundingClientRect(), b = box.getBoundingClientRect();
+      box.animate([
+        { transform: `translate(${a.left + a.width / 2 - (b.left + b.width / 2)}px, ${a.top + a.height / 2 - (b.top + b.height / 2)}px) scale(1.6)`, opacity: .2 },
+        { transform: 'none', opacity: 1 },
+      ], { duration: Math.min(600, per * 0.45), easing: 'cubic-bezier(.22, 1, .36, 1)' });
+    }
+  };
+  const finish = () => {
+    if (done) return;
+    done = true;
+    timers.forEach(clearTimeout);
+    slots.forEach((s) => { if (!slotOf(s).classList.contains('on')) fill(s, false); });
+    cur.textContent = 'Viel Erfolg!';
+    cur.classList.add('end');
+    window.VH?.sound?.play('reveal');
+    timers.push(setTimeout(() => el.classList.add('out'), 9000));
+    timers.push(setTimeout(close, 9700));
+  };
+  const close = () => {
+    timers.forEach(clearTimeout);
+    window.removeEventListener('keydown', skip);
+    el.remove();
+    L.drawing = false;
+  };
+  const skip = () => (done ? close() : finish());
+  el.addEventListener('click', skip);
+  window.addEventListener('keydown', skip);
+  const step = () => {
+    while (i < slots.length && !slots[i].name) fill(slots[i++], false); // Freilos ohne Trommel
+    if (i >= slots.length) return finish();
+    const s = slots[i++];
+    pool.splice(pool.indexOf(s.name), 1);
+    const left = pool.concat(s.name); // noch nicht gezogene Namen für die Trommel
+    if (prefersReduced()) {
+      cur.textContent = s.name;
+      fill(s, false);
+      return timers.push(setTimeout(step, per));
+    }
+    // Lostrommel: Namen flackern durch, dann bleibt der gezogene stehen
+    const spin = per * 0.55;
+    const t0 = performance.now();
+    cur.classList.remove('hit');
+    const roll = () => {
+      if (done) return;
+      if (performance.now() - t0 < spin && left.length > 1) {
+        cur.textContent = left[Math.floor(Math.random() * left.length)];
+        timers.push(setTimeout(roll, 70));
+      } else {
+        cur.textContent = s.name;
+        cur.classList.add('hit');
+        window.VH?.sound?.play('tick');
+        timers.push(setTimeout(() => { fill(s, true); timers.push(setTimeout(step, per * 0.35)); }, per * 0.1));
+      }
+    };
+    roll();
+  };
+  window.VH?.sound?.play('start');
+  timers.push(setTimeout(step, 1200));
 }
 
 /* ---------- Aufruf: „Jetzt an Tisch 3“ ---------- */
