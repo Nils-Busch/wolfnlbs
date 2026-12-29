@@ -3,7 +3,7 @@
 
 export function defaultSettings(game) {
   if (game === "wwe") return { rounds: 10, seconds: 25 };
-  if (game === "kniffel") return { rounds: 13 };
+  if (game === "kniffel") return { rounds: 13, botLevel: "medium" };
   if (game === "maexchen") return { lives: 3, botLevel: "medium" };
   if (game === "draw") return { rounds: 2, seconds: 80, words: [], wordMode: "mix" };
   if (game === "agent") return { rounds: 1, seconds: 0, words: [], wordMode: "mix", history: "on" };

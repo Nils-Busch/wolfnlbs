@@ -178,6 +178,14 @@ Wer sein Handy neu lädt, landet wieder auf seinem Platz.
     Würfel groß und den Block aller. Bonus 35 ab 63 Punkten oben. „Zug überspringen“ trägt für
     abwesende Personen den besten freien Wert ein. Am Ende zeigen Bildschirm und Handys neben dem
     Treppchen noch einmal den kompletten Block aller (mit Summe oben, Summe unten und Gesamt).
+    - **Computer-Gegner:** Nur Admins (Recht „Konten verwalten“) sehen im Kniffel-Warteraum
+      „Computer dazuholen“ samt Stufe (Leicht, Mittel, Stark); der Server prüft das Recht über den
+      Konto-Header (`admin` in `X-VH-Room-User`). Der Computer würfelt, hält sichtbar fest und
+      trägt ein, mit gut einer Sekunde Pause je Schritt; ohne Zuschauer spielt er nicht weiter.
+      Beim Pausieren bleibt sein Platz besetzt; beim Spielwechsel fliegt er raus (sonst ließe sich
+      die Admin-Sperre über Mäxchen umgehen). Logik in `worker/src/spiele/kniffelBot.js`:
+      Erwartungswerte über Würfel-Mehrfachmengen, Stark rechnet beide Würfe voraus (Ø ~232 Punkte,
+      unter 5 ms je Entscheidung), Mittel einen (Ø ~226), Leicht hält nur die häufigste Zahl (Ø ~160).
     - **Raum-Lebensdauer:** Kniffel-Räume bleiben 24 Stunden bestehen, auch wenn zwischendurch
       niemand verbunden ist (übrige Gruppenspiele: 1 Stunde leer, höchstens 24 Stunden). Die Werte
       stehen oben in `worker/src/spiele/partyRoom.js` (`KNIFFEL_EMPTY_CLEANUP_MS`, `KNIFFEL_MAX_AGE_MS`).

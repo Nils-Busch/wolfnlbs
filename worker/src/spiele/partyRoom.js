@@ -13,6 +13,7 @@ import { savePaused, dropPaused } from "./pause.js";
 import { pushToIds, isPushId } from "../push.js";
 import { roomUser } from "../konto/roomUser.js";
 import { openInfo, putOpenRoom, dropOpenRoom, OPEN_REFRESH_MS } from "./openRooms.js";
+import { knBotKeep, knBotPick } from "./kniffelBot.js";
 import { defaultSettings, placements, teamPlacements, eveningSummary, TITLES, EVENING_POINTS } from "./evening.js";
 import { TEAM_GAMES, teamMethods, parseCards, cardsText } from "./teamGames.js";
 export { defaultSettings, placements, teamPlacements, eveningSummary, TITLES, EVENING_POINTS };
@@ -203,7 +204,9 @@ export class PartyRoom extends DurableObject {
     const s = this.s;
     if (!s || s.phase !== "LOBBY" || Object.keys(s.players).length || s.game !== "kniffel") return { ok: false };
     for (const p of snap.players) {
-      s.players[p.id] = { id: p.id, token: p.token, name: p.name, joined: p.joined, score: knTotals(snap.kn.sheets[p.id] || {}).total, connected: false, away: true, ...(isPushId(p.pushId) ? { pushId: p.pushId } : {}), ...(p.uid ? { uid: String(p.uid) } : {}) };
+      s.players[p.id] = p.bot
+        ? { id: p.id, token: null, name: p.name, joined: p.joined, score: knTotals(snap.kn.sheets[p.id] || {}).total, connected: true, bot: true }
+        : { id: p.id, token: p.token, name: p.name, joined: p.joined, score: knTotals(snap.kn.sheets[p.id] || {}).total, connected: false, away: true, ...(isPushId(p.pushId) ? { pushId: p.pushId } : {}), ...(p.uid ? { uid: String(p.uid) } : {}) };
     }
     s.order = Math.max(0, ...snap.players.map((p) => p.joined || 0));
     s.kn = { ...snap.kn, saveCode };
@@ -229,7 +232,8 @@ export class PartyRoom extends DurableObject {
   }
   /** Anhang der Verbindung setzen – das angemeldete Konto bleibt erhalten. */
   setAtt(ws, obj) {
-    ws.serializeAttachment({ ...obj, uid: this.att(ws).uid || null });
+    const a = this.att(ws);
+    ws.serializeAttachment({ ...obj, uid: a.uid || null, admin: !!a.admin });
   }
   send(ws, obj) {
     try {
@@ -247,7 +251,7 @@ export class PartyRoom extends DurableObject {
   }
 
   /* ---------- Ansicht (Handys sehen fremde Antworten erst in der Auswertung) ---------- */
-  view(role, playerId, isHost = false) {
+  view(role, playerId, isHost = false, admin = false) {
     const s = this.s;
     const v = {
       role,
@@ -278,6 +282,8 @@ export class PartyRoom extends DurableObject {
       if (role === "host" || isHost) v.wordsText = words.join("\n");
     }
     if (role === "host" || isHost) v.listed = s.listed !== false;
+    // Computer-Gegner: bei Mäxchen jede Spielleitung, bei Kniffel nur Admins
+    if (role === "host" || isHost) v.canBot = s.game === "maexchen" || (s.game === "kniffel" && admin);
     // Anfragen, einen Gast-Platz zu übernehmen – sieht nur die Spielleitung
     if ((role === "host" || isHost) && s.claims?.length) {
       v.claims = s.claims.filter((c) => s.players[c.seat]).map((c) => ({ id: c.id, name: c.name, seat: s.players[c.seat].name }));
@@ -363,16 +369,17 @@ export class PartyRoom extends DurableObject {
   broadcast() {
     if (!this.s) return;
     this.eveningRecord();
-    let host = null;
+    const host = {}; // je eine Fassung für Fernseher mit und ohne Admin-Konto
     for (const ws of this.sockets()) {
       const a = this.att(ws);
       if (a.role === "host") {
-        host = host || JSON.stringify({ t: "evt", event: "state", payload: this.view("host") });
+        const k = a.admin ? "admin" : "normal";
+        host[k] = host[k] || JSON.stringify({ t: "evt", event: "state", payload: this.view("host", null, false, !!a.admin) });
         try {
-          ws.send(host);
+          ws.send(host[k]);
         } catch {}
       } else if (a.role === "player") {
-        this.send(ws, { t: "evt", event: "state", payload: this.view("player", a.playerId, !!a.host) });
+        this.send(ws, { t: "evt", event: "state", payload: this.view("player", a.playerId, !!a.host, !!a.admin) });
       }
     }
   }
@@ -446,6 +453,40 @@ export class PartyRoom extends DurableObject {
   knCurrent() {
     return this.s.kn.order[this.s.kn.turn];
   }
+  knRoll() {
+    const kn = this.s.kn;
+    if (kn.rollsLeft <= 0) throw new Error("Keine Würfe mehr – trag ein Ergebnis ein.");
+    if (kn.rollsLeft === 3) kn.held = [false, false, false, false, false];
+    kn.dice = kn.dice.map((d, i) => (kn.held[i] ? d : 1 + Math.floor(Math.random() * 6)));
+    kn.rollsLeft--;
+    kn.rollId++;
+    kn.last = null;
+    kn.botHeld = false;
+  }
+  /* Computer am Zug: persist() plant den nächsten Schritt mit kleiner Denkpause.
+     Schritte: würfeln → Würfel festhalten (sichtbar) → würfeln → … → eintragen. */
+  knBotPlan() {
+    const s = this.s;
+    const kn = s.kn;
+    if (!kn) return;
+    const p = s.players[this.knCurrent()];
+    // ohne Zuschauer wird nicht weitergespielt
+    if (s.phase !== "PLAYING" || !p?.bot || !this.sockets().length) { kn.botAt = null; return; }
+    if (!kn.botAt) kn.botAt = Date.now() + (kn.botHeld ? 900 : 1300) + Math.floor(Math.random() * 600);
+  }
+  knBotStep() {
+    const s = this.s;
+    const kn = s.kn;
+    if (!kn || s.phase !== "PLAYING") return;
+    const pid = this.knCurrent();
+    if (!s.players[pid]?.bot) return;
+    const lvl = s.settings.botLevel || "medium";
+    if (kn.rollsLeft === 3 || kn.botHeld) return this.knRoll();
+    const keep = knBotKeep(kn.dice, kn.rollsLeft, kn.sheets[pid], lvl);
+    if (!keep) return this.knEnter(pid, knBotPick(kn.dice, kn.sheets[pid], lvl));
+    kn.held = keep;
+    kn.botHeld = true;
+  }
   knAdvance() {
     const s = this.s;
     const kn = s.kn;
@@ -489,7 +530,7 @@ export class PartyRoom extends DurableObject {
     const order = kn.order.filter((id) => s.players[id]);
     const players = order.map((id) => {
       const p = s.players[id];
-      return { id: p.id, name: p.name, token: p.token, joined: p.joined, pushId: p.pushId || null, uid: p.uid || null };
+      return { id: p.id, name: p.name, token: p.token, joined: p.joined, pushId: p.pushId || null, uid: p.uid || null, ...(p.bot ? { bot: true } : {}) };
     });
     const snap = {
       players,
@@ -641,6 +682,7 @@ export class PartyRoom extends DurableObject {
     if (this.sockets().length) s.emptySince = null;
     else if (!s.emptySince) s.emptySince = Date.now();
     if (s.game === "maexchen") this.mxBotPlan();
+    if (s.game === "kniffel") this.knBotPlan();
     if (this.pendingImgs?.length) {
       for (const [k, v] of this.pendingImgs.splice(0)) await this.ctx.storage.put(k, v);
     }
@@ -650,6 +692,7 @@ export class PartyRoom extends DurableObject {
     const { emptyMs, maxMs } = lifetime(s);
     const times = [s.createdAt + maxMs];
     if (s.game === "maexchen" && s.mx?.botAt) times.push(s.mx.botAt);
+    if (s.game === "kniffel" && s.kn?.botAt) times.push(s.kn.botAt);
     if (s.endsAt && (s.phase === "QUESTION" || s.phase === "WRITING" || s.phase === "PLAYING" || s.phase === "CHOOSE" || s.phase === "DRAW" || s.phase === "REVEAL" || s.phase === "PLAY")) times.push(s.endsAt + 150);
     if (s.game === "draw" && s.phase === "DRAW" && s.dr?.hintTimes?.length) times.push(s.dr.hintTimes[0] + 50);
     if (s.emptySince) times.push(s.emptySince + emptyMs);
@@ -693,6 +736,12 @@ export class PartyRoom extends DurableObject {
       if (this.agTick(now)) this.broadcast();
     } else if (s.game === "explain") {
       if (this.exTick(now)) this.broadcast();
+    } else if (s.game === "kniffel") {
+      if (s.kn?.botAt && now >= s.kn.botAt) {
+        s.kn.botAt = null;
+        try { this.knBotStep(); } catch (e) { console.error(e); }
+        this.broadcast();
+      }
     } else if (s.game === "maexchen") {
       if (s.endsAt && now >= s.endsAt && s.mx?.step === "reveal") {
         this.mxLose(s.mx.reveal.loser, s.mx.reveal.amount);
@@ -716,7 +765,7 @@ export class PartyRoom extends DurableObject {
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
     const u = roomUser(request);
-    server.serializeAttachment({ role: null, uid: u ? u.id : null });
+    server.serializeAttachment({ role: null, uid: u ? u.id : null, admin: !!u?.admin });
     return new Response(null, { status: 101, webSocket: client });
   }
   async webSocketMessage(ws, raw) {
@@ -883,7 +932,8 @@ export class PartyRoom extends DurableObject {
       if (s.game === "wwe") {
         s.settings = { rounds: Math.min(30, Math.max(3, rounds || 10)), seconds: Math.min(90, Math.max(10, seconds || 25)) };
       } else if (s.game === "kniffel") {
-        s.settings = { rounds: 13 };
+        const lvl = ["easy", "medium", "hard"].includes(settings?.botLevel) ? settings.botLevel : s.settings.botLevel || "medium";
+        s.settings = { rounds: 13, botLevel: lvl };
       } else if (s.game === "maexchen") {
         const lives = Math.round(Number(settings?.lives));
         const lvl = ["easy", "medium", "hard"].includes(settings?.botLevel) ? settings.botLevel : s.settings.botLevel || "medium";
@@ -1011,6 +1061,8 @@ export class PartyRoom extends DurableObject {
       const s = this.s;
       if (!Object.hasOwn(GAMES, game)) throw new Error("Unbekanntes Spiel.");
       if (!["LOBBY", "END", "FINALE"].includes(s.phase)) throw new Error("Erst das laufende Spiel beenden.");
+      // Computer bleiben nur bei Mäxchen sitzen – bei Kniffel holt sie ein Admin selbst dazu
+      // (sonst ließe sich die Admin-Sperre über einen Spielwechsel umgehen)
       if (game !== "maexchen") for (const p of this.playersArr()) if (p.bot) delete s.players[p.id];
       s.game = game;
       s.settings = defaultSettings(game);
@@ -1030,7 +1082,10 @@ export class PartyRoom extends DurableObject {
     addBot(ws) {
       this.requireHost(ws);
       const s = this.s;
-      if (s.game !== "maexchen" || s.phase !== "LOBBY") throw new Error("Computer gibt es nur im Mäxchen-Warteraum.");
+      if (s.game === "kniffel") {
+        if (!this.att(ws).admin) throw new Error("Computer-Gegner bei Kniffel können nur Admins dazuholen.");
+      } else if (s.game !== "maexchen") throw new Error("Computer gibt es nur bei Mäxchen und Kniffel.");
+      if (s.phase !== "LOBBY") throw new Error("Computer nur im Warteraum dazuholen.");
       const bots = this.playersArr().filter((p) => p.bot);
       if (bots.length >= 6) throw new Error("Höchstens 6 Computer.");
       if (this.playersArr().length >= MAX_PLAYERS) throw new Error("Der Raum ist voll.");
@@ -1189,13 +1244,7 @@ export class PartyRoom extends DurableObject {
       const s = this.s;
       if (s.game !== "kniffel" || s.phase !== "PLAYING") throw new Error("Gerade wird nicht gewürfelt.");
       if (this.knCurrent() !== pid) throw new Error("Du bist nicht dran.");
-      const kn = s.kn;
-      if (kn.rollsLeft <= 0) throw new Error("Keine Würfe mehr – trag ein Ergebnis ein.");
-      if (kn.rollsLeft === 3) kn.held = [false, false, false, false, false];
-      kn.dice = kn.dice.map((d, i) => (kn.held[i] ? d : 1 + Math.floor(Math.random() * 6)));
-      kn.rollsLeft--;
-      kn.rollId++;
-      kn.last = null;
+      this.knRoll();
     },
     hold(ws, { index }) {
       const pid = this.requirePlayer(ws);

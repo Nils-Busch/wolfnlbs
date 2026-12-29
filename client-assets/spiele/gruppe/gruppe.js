@@ -663,7 +663,13 @@
   }
 
   function settingsHtml(s) {
-    if (s.game === 'kniffel') return `<p class="muted center">13 Runden, alle Felder einmal. Wer dran ist, würfelt am Handy bis zu drei Mal.</p>`;
+    if (s.game === 'kniffel') {
+      const intro = `<p class="muted center">13 Runden, alle Felder einmal. Wer dran ist, würfelt am Handy bis zu drei Mal.</p>`;
+      // Computer-Gegner: nur für Admins (der Server prüft das zusätzlich)
+      if (!s.canBot) return intro;
+      return `${intro}<form class="gp-settings" id="setForm"><label>Computer spielen <select name="botLevel">${[['easy', 'Leicht'], ['medium', 'Mittel'], ['hard', 'Stark']].map(([k, l]) => `<option value="${k}" ${(s.settings.botLevel || 'medium') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <button type="button" class="ghost small" data-addbot>Computer dazuholen</button></form>`;
+    }
     if (s.game === 'maexchen') {
       return `<form class="gp-settings" id="setForm"><label>Deckel pro Person <select name="lives">${[3, 5, 7].map((n) => `<option value="${n}" ${s.settings.lives === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label>Computer spielen <select name="botLevel">${[['easy', 'Leicht'], ['medium', 'Mittel'], ['hard', 'Schwer']].map(([k, l]) => `<option value="${k}" ${s.settings.botLevel === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>

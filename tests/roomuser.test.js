@@ -13,7 +13,11 @@ test("Konto im Spielraum: gefälschter Header vom Gerät wird verworfen", async 
 
 test("Konto im Spielraum: Header lesen", () => {
   const ok = new Request("https://x.test/", { headers: { [ROOM_USER_HEADER]: JSON.stringify({ id: 7, name: "Jana" }) } });
-  assert.deepEqual(roomUser(ok), { id: "7", name: "Jana" });
+  assert.deepEqual(roomUser(ok), { id: "7", name: "Jana", admin: false });
+  const adm = new Request("https://x.test/", { headers: { [ROOM_USER_HEADER]: JSON.stringify({ id: 1, name: "admin", admin: true }) } });
+  assert.equal(roomUser(adm).admin, true);
+  const komisch = new Request("https://x.test/", { headers: { [ROOM_USER_HEADER]: JSON.stringify({ id: 1, admin: "ja" }) } });
+  assert.equal(roomUser(komisch).admin, false, "nur echtes true zählt");
   assert.equal(roomUser(new Request("https://x.test/", { headers: { [ROOM_USER_HEADER]: "kaputt" } })), null);
   assert.equal(roomUser(new Request("https://x.test/", { headers: { [ROOM_USER_HEADER]: '{"name":"ohne id"}' } })), null);
 });
