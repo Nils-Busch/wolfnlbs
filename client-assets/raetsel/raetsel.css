@@ -469,3 +469,28 @@ body.rt, .vh-area-raetsel {
   .kr-tools button { padding: .5rem .75rem; }
 }
 @media (max-width: 380px) { .kr-count .kr-cl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } .kr-tools button { padding: .5rem .65rem; } }
+
+/* ---------------- Startknopf vor dem Tagesrätsel ----------------
+   Verschwommene Kacheln als Andeutung – das echte Rätsel steht noch nicht im HTML. */
+.dg-host { position: relative; display: grid; }
+.dg-veil { position: relative; display: grid; place-items: center; min-height: inherit; border-radius: 14px; overflow: hidden; }
+.dg-blur {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(circle at 20% 25%, rgba(242, 194, 48, .55), transparent 28%),
+    radial-gradient(circle at 75% 35%, rgba(91, 141, 224, .5), transparent 30%),
+    radial-gradient(circle at 35% 78%, rgba(79, 191, 127, .5), transparent 30%),
+    radial-gradient(circle at 80% 80%, rgba(169, 121, 216, .5), transparent 28%),
+    repeating-linear-gradient(0deg, transparent 0 22%, rgba(255, 255, 255, .07) 22% 25%),
+    repeating-linear-gradient(90deg, transparent 0 22%, rgba(255, 255, 255, .07) 22% 25%),
+    var(--panel2, #22332b);
+  filter: blur(14px); transform: scale(1.15);
+}
+.dg-box { position: relative; text-align: center; padding: 1.4rem 1.6rem; margin: 0 1rem; max-width: 22rem; border-radius: 18px; background: rgba(18, 28, 23, .62); box-shadow: 0 14px 40px rgba(0, 0, 0, .35); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.dg-title { margin: 0 0 .3rem; font: 800 1.6rem/1.1 var(--display); color: #f3f1e8; }
+.dg-text { margin: 0 0 1rem; color: rgba(243, 241, 232, .78); }
+.dg-go { font-size: 1.1rem; padding: .75rem 1.6rem; animation: dg-puls 2.4s ease-in-out infinite; }
+@keyframes dg-puls { 0%, 70%, 100% { transform: none; } 80% { transform: scale(1.05); } 90% { transform: scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .dg-go { animation: none; } }
+html[data-motion=less] .dg-go { animation: none; }
+.sd-play, .kr-play { max-width: 520px; }

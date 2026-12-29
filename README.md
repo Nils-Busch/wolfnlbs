@@ -278,6 +278,11 @@ gleich (deutsche Zeit, neue Rätsel um Mitternacht).
     ist allein mit Alltagswörtern lösbar; es gibt keinen kürzeren Weg über seltene Wörter.
   - Regeln für Browser und Server stehen einmal in `raetsel/js/wortleiter-core.js`
     (ES-Modul, der Worker importiert es direkt).
+- **Startknopf** (Connections, Sudoku, Nonogramm, Kronen, Wortleiter – nur Tagesrätsel): Das Rätsel
+  liegt hinter einer verschwommenen Fläche mit „Los geht's“; der Tipp deckt es auf und startet die
+  Uhr. Bis dahin steht nichts vom Rätsel im HTML (`Daily.gate()` in `raetsel/js/daily.js` nimmt den
+  Spielbereich aus der Seite). Nach Neuladen oder Tab-Wechsel erscheint „Pausiert bei …“ mit
+  „Weiter“. Gelöste Rätsel und das freie Spiel haben keine Fläche.
 - Die Tagesbestenlisten werden 14 Tage aufgehoben, pro Name zählt der beste Eintrag.
 - **Ewige Bestenliste** (`/raetsel/bestenliste.html`): Punkte, Serien, Tagessiege und Rekorde
   über alle Tage (D1-Tabelle `daily_results`). Wordle bis 600, Städteraten bis 500,

@@ -54,6 +54,7 @@
   const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 
   function newPuzzle(m, n) {
+    Daily.ungate();
     mode = m;
     clearInterval(timer);
     if (m === 'daily') {
@@ -71,6 +72,12 @@
     build();
     if (P.done) finish(false);
     tick();
+    sperren();
+  }
+  // Tagesrätsel: Zahlen am Rand erst nach „Los geht's“, ab da läuft die Uhr
+  function sperren() {
+    if (mode !== 'daily' || P.done) return;
+    Daily.gate($('nnPlay'), { elapsed: elapsed(), label: 'das Nonogramm', onStart: startClock });
   }
 
   function save() {
@@ -286,13 +293,13 @@
     newPuzzle('free', size);
   }));
   $('nnReset').onclick = () => {
-    if (P.done) return;
+    if (P.done || Daily.gated()) return;
     P.cells = P.cells.map(() => 0);
     paint();
     save();
   };
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && P && P.started) { stopClock(); save(); }
+    if (document.hidden && P && P.started) { stopClock(); save(); sperren(); }
   });
   newPuzzle('daily', 10);
 })();

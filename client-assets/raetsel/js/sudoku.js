@@ -25,6 +25,7 @@
 
   /* ---------- Rätsel laden oder erzeugen ---------- */
   function laden(m, lv) {
+    Daily.ungate();
     mode = m;
     stopClock();
     if (m === 'daily') {
@@ -50,6 +51,12 @@
     if (P.done) fertig(false);
     tick();
     save();
+    sperren();
+  }
+  // Tagesrätsel: Ziffern erst nach „Los geht's“, ab da läuft die Uhr
+  function sperren() {
+    if (mode !== 'daily' || P.done) return;
+    Daily.gate($('sdPlay'), { elapsed: elapsed(), label: 'das Sudoku', onStart: startClock });
   }
 
   function save() {
@@ -273,7 +280,7 @@
   $('sdUndo').onclick = zurueck;
   document.addEventListener('keydown', (e) => {
     if (typeof typingIn === 'function' ? typingIn(e) : /INPUT|TEXTAREA/.test(e.target.tagName)) return;
-    if (P.done) return;
+    if (P.done || Daily.gated()) return;
     if (e.key >= '1' && e.key <= '9') { setzen(+e.key); return; }
     if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') { e.preventDefault(); loeschen(); return; }
     if (e.key === 'n' || e.key === 'N') { notizMode = !notizMode; malen(); return; }
@@ -291,7 +298,7 @@
   document.querySelectorAll('#sdModes [data-mode]').forEach((b) => (b.onclick = () => laden(b.dataset.mode, b.dataset.mode === 'free' ? null : 2)));
   document.querySelectorAll('#sdLevels [data-level]').forEach((b) => (b.onclick = () => laden('free', +b.dataset.level)));
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && P && P.started) { stopClock(); save(); }
+    if (document.hidden && P && P.started) { stopClock(); save(); sperren(); }
   });
   laden(mode, mode === 'free' ? null : 2);
 })();

@@ -31,6 +31,7 @@
 
   /* ---------- Rätsel laden oder erzeugen ---------- */
   function laden(m, n) {
+    Daily.ungate();
     mode = m;
     stopClock();
     if (m === 'daily') {
@@ -62,6 +63,12 @@
     if (P.done) fertig(false);
     tick();
     save();
+    sperren();
+  }
+  // Tagesrätsel: Farbbereiche erst nach „Los geht's“, ab da läuft die Uhr
+  function sperren() {
+    if (mode !== 'daily' || P.done) return;
+    Daily.gate($('krPlay'), { elapsed: elapsed(), label: 'das Brett', onStart: startClock });
   }
   function save() {
     if (!P) return;
@@ -297,7 +304,7 @@
   board.addEventListener('pointerup', ende);
   board.addEventListener('pointercancel', () => { zug = null; });
   board.addEventListener('keydown', (e) => {
-    if (!P || P.done) return;
+    if (!P || P.done || Daily.gated()) return;
     const n = P.n, i = P.sel;
     const ziel = { ArrowUp: i - n, ArrowDown: i + n, ArrowLeft: i % n ? i - 1 : -1, ArrowRight: i % n < n - 1 ? i + 1 : -1 }[e.key];
     if (ziel != null) {
@@ -311,7 +318,7 @@
     else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); setze(i, 0); }
   });
   document.addEventListener('keydown', (e) => {
-    if ((e.key === 'z' || e.key === 'Z') && (e.ctrlKey || e.metaKey) && P && !P.done) { e.preventDefault(); zurueck(); }
+    if ((e.key === 'z' || e.key === 'Z') && (e.ctrlKey || e.metaKey) && P && !P.done && !Daily.gated()) { e.preventDefault(); zurueck(); }
   });
   $('krUndo').onclick = zurueck;
   $('krClear').onclick = leeren;
@@ -319,7 +326,7 @@
   document.querySelectorAll('#krModes [data-mode]').forEach((x) => (x.onclick = () => laden(x.dataset.mode, null)));
   document.querySelectorAll('#krSizes [data-n]').forEach((x) => (x.onclick = () => laden('free', +x.dataset.n)));
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && P && P.started) { stopClock(); save(); }
+    if (document.hidden && P && P.started) { stopClock(); save(); sperren(); }
   });
   laden(mode, null);
 })();

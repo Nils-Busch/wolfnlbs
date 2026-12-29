@@ -27,6 +27,7 @@ let started = null, timer = null;
 
 /* ---------- Laden und Speichern ---------- */
 function laden(m, neu = false) {
+  Daily.ungate();
   mode = m;
   stopClock();
   sel = -1;
@@ -56,6 +57,12 @@ function laden(m, neu = false) {
   tick();
   seite();
   save();
+  sperren();
+}
+// Tagesrätsel: Start- und Zielwort erst nach „Los geht's“, ab da läuft die Uhr
+function sperren() {
+  if (mode !== 'daily' || P.done) return;
+  Daily.gate($('wlPlay'), { elapsed: elapsed(), label: 'Start- und Zielwort', onStart: startClock });
 }
 
 function save() {
@@ -278,7 +285,7 @@ $('wlUndo').onclick = zurueck;
 $('wlTipp').onclick = tipp;
 document.querySelectorAll('#wlModes [data-mode]').forEach((b) => (b.onclick = () => laden(b.dataset.mode)));
 document.addEventListener('keydown', (e) => {
-  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey || !P || P.done) return;
+  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey || !P || P.done || Daily.gated()) return;
   if (e.key >= '1' && e.key <= '4') { waehlen(+e.key - 1); return; }
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     e.preventDefault();
@@ -290,6 +297,6 @@ document.addEventListener('keydown', (e) => {
   if (/^[a-zA-Z]$/.test(e.key)) buchstabe(e.key.toUpperCase());
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && P && started) { stopClock(); save(); }
+  if (document.hidden && P && started) { stopClock(); save(); sperren(); }
 });
 laden(mode);

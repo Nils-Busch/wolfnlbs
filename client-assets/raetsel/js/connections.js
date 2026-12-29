@@ -45,6 +45,7 @@
   let timer = null;
 
   function newPuzzle(m) {
+    Daily.ungate();
     mode = m;
     clearInterval(timer);
     const rand = m === 'daily' ? Daily.rng('conn-' + today) : Math.random;
@@ -56,6 +57,12 @@
     }
     render();
     if (P.over) showEnd(false);
+    sperren();
+  }
+  // Tagesrätsel: Wörter erst nach „Los geht's“, ab da läuft die Uhr
+  function sperren() {
+    if (mode !== 'daily' || P.over) return;
+    Daily.gate($('cnPlay'), { elapsed: elapsed(), label: 'die 16 Begriffe', onStart: () => { startClock(); render(); } });
   }
 
   const elapsed = () => P.elapsed + (P.started ? Math.floor((Date.now() - P.started) / 1000) : 0);
@@ -267,8 +274,10 @@
     render();
   };
   document.querySelectorAll('#cnModes [data-mode]').forEach((b) => (b.onclick = () => { $('cnEnd').hidden = true; newPuzzle(b.dataset.mode); }));
-  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !(e.target && e.target.tagName === 'INPUT')) check(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && P && P.started) { stopClock(); save(); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !Daily.gated() && !(e.target && e.target.tagName === 'INPUT')) check(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && P && P.started) { stopClock(); save(); sperren(); }
+  });
   newPuzzle('daily');
   renderSide();
 })();

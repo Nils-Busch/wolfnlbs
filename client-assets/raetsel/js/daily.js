@@ -87,5 +87,48 @@ const Daily = (() => {
     el.innerHTML = table(await list(k), fmt, mark);
   }
 
-  return { today, number, untilMidnight, fmtCountdown, longDate, rng, store, key, list, submit, table, board, esc };
+  /* ---------- Startknopf vor dem Tagesrätsel ----------
+     Die Uhr soll ab dem ersten Blick laufen. Deshalb nimmt gate() den Spielbereich
+     (alle Kinder von host) aus der Seite und zeigt stattdessen eine verschwommene
+     Fläche mit „Los geht's“ bzw. „Weiter“. Erst der Tipp hängt den Bereich wieder
+     ein und ruft onStart() – dort startet das Rätsel seine Uhr. Bis dahin steht
+     nichts vom Rätsel im HTML. Während der Sperre gilt gated() → true; Tastenkürzel
+     der Rätsel fragen das ab. ungate() hängt alles ohne Start wieder ein (z. B. beim
+     Wechsel ins freie Spiel). */
+  let gesperrt = null; // { host, frag, onStart }
+  const fmtZeit = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  function gate(host, { elapsed = 0, onStart, label } = {}) {
+    if (!host || gesperrt) return false;
+    const h = host.getBoundingClientRect().height;
+    const frag = document.createDocumentFragment();
+    while (host.firstChild) frag.appendChild(host.firstChild);
+    host.classList.add('dg-host');
+    host.style.minHeight = Math.max(260, Math.round(h)) + 'px';
+    const weiter = elapsed > 0;
+    host.innerHTML = `<div class="dg-veil">
+        <div class="dg-blur" aria-hidden="true"></div>
+        <div class="dg-box">
+          <p class="dg-title">${weiter ? `Pausiert bei ${fmtZeit(elapsed)}` : 'Bereit?'}</p>
+          <p class="dg-text">${weiter ? 'Die Uhr läuft weiter, sobald du tippst.' : `Die Uhr startet, sobald du ${esc(label || 'das Rätsel')} aufdeckst.`}</p>
+          <button type="button" class="dg-go">${weiter ? 'Weiter' : 'Los geht’s'}</button>
+        </div>
+      </div>`;
+    gesperrt = { host, frag, onStart };
+    host.querySelector('.dg-go').onclick = () => oeffnen(true);
+    return true;
+  }
+  function oeffnen(start) {
+    if (!gesperrt) return;
+    const { host, frag, onStart } = gesperrt;
+    gesperrt = null;
+    host.innerHTML = '';
+    host.appendChild(frag);
+    host.classList.remove('dg-host');
+    host.style.minHeight = '';
+    if (start && onStart) onStart();
+  }
+  const ungate = () => oeffnen(false);
+  const gated = () => !!gesperrt;
+
+  return { today, number, untilMidnight, fmtCountdown, longDate, rng, store, key, list, submit, table, board, esc, gate, ungate, gated };
 })();
